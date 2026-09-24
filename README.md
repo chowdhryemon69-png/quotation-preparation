@@ -1,141 +1,152 @@
 # Quotation Preparation System
 
-A modular Windows desktop application built with Python to automate the preparation of procurement quotations (3 competitive vendor quotations) and official procurement estimates.
+A modular Windows desktop application for automating the preparation of procurement estimates, supplier quotations, comparative price evaluations, and output document generation in DOCX and PDF.
 
 ---
 
-## 1. Architecture Overview
+## 1. Procurement Architecture & Core Calculation Engine
 
-The system is organized into decoupled layers following clean software architecture principles:
+The system strictly follows verified public procurement standards:
 
+```text
+                    PROCUREMENT INPUT
+                           │
+                           ▼
+                 ┌───────────────────┐
+                 │   Item Data Model │
+                 │                   │
+                 │ Description       │
+                 │ Quantity          │
+                 │ Unit              │
+                 │ Base Rate         │
+                 └─────────┬─────────┘
+                           │
+             ┌─────────────┴─────────────┐
+             ▼                           ▼
+      ┌──────────────┐           ┌────────────────┐
+      │   ESTIMATE   │           │   QUOTATIONS   │
+      └──────┬───────┘           └───────┬────────┘
+             │                           │
+             ▼                           ▼
+      Qty × Base Rate             Supplier Unit Rates
+             │                           │
+             ▼                           ▼
+       Item Subtotal                Q1 / Q2 / Q3
+             │                           │
+             ▼                           ▼
+      +17% additions              Quotation Totals
+             │
+             ▼
+       +10% VAT
+             │
+             ▼
+       Grand Estimate
 ```
-┌────────────────────────────────────────────────────────┐
-│                   Desktop UI Layer                     │
-│         (PySide6 / Windows GUI Forms & Inputs)         │
-└───────────────────────────┬────────────────────────────┘
-                            │ (User Input Data)
-                            ▼
-┌────────────────────────────────────────────────────────┐
-│                 Core Calculation Layer                 │
-│    (Pure Business Logic, Price Allocation, Formulas)   │
-│   * Completely decoupled from Word/Excel/PDF files *   │
-└───────────────────────────┬────────────────────────────┘
-                            │ (Structured Data Context)
-                            ▼
-┌────────────────────────────────────────────────────────┐
-│              Document Generation Layer                 │
-│         (docxtpl / python-docx / openpyxl)             │
-│   * Injects data into exact original layout pads *     │
-└───────────────────────────┬────────────────────────────┘
-                            │ (Generated DOCX / XLSX)
-                            ▼
-┌────────────────────────────────────────────────────────┐
-│                 Export & PDF Layer                     │
-│    (Windows COM / pywin32 native PDF conversion)       │
-└────────────────────────────────────────────────────────┘
-```
+
+### A. Official Estimate Calculation
+1. **Line Total:** $\text{Quantity} \times \text{Base Unit Rate}$
+2. **Items Subtotal:** $\sum (\text{Quantity} \times \text{Base Unit Rate})$
+3. **Statutory & Overhead Additions:**
+   - Contractor Profit: $10\%$
+   - Establishment Cost: $2\%$
+   - Income Tax / AIT: $5\%$
+   - Combined Addition: $10\% + 2\% + 5\% = 17\%$ of Subtotal
+4. **Gross-Inclusive 10% VAT:**
+   - $\text{Net Before VAT} = \text{Subtotal} + \text{Combined Addition}$
+   - $\text{Grand Total} = \text{round}\left(\frac{\text{Net Before VAT}}{1 - 0.10}\right)$
+   - $\text{VAT} = \text{Grand Total} - \text{Net Before VAT} = \text{Grand Total} \times 10\%$
+   - *Example Verified (Sample Data):*
+     - Subtotal = Tk 76,880
+     - 17% Additions = Tk 13,070
+     - Net Before VAT = Tk 89,950
+     - 10% VAT = Tk 9,994
+     - Grand Total = Tk 99,944
+
+### B. Supplier Quotation Logic
+* **Quotation Base:** Starts from the estimate's underlying item values **before** Profit, Establishment Cost, Income Tax, and VAT.
+* **5-Column Schedule:**
+  1. `µt bs` (SL No.)
+  2. `gvjvgv‡ji weeiY` (Item Description)
+  3. `cwigvY` (Quantity: constant `১` representing the supplier unit schedule)
+  4. `GKK` (Unit)
+  5. ``i` (Supplier Unit Rate)
+* **Quotation Total:** $\sum (\text{Supplier Unit Rates})$
+* Quotations **never** display the estimate's profit/overhead/tax/VAT rows.
+
+### C. Modes: Actual vs. Planning / Simulation
+* **Actual Supplier Quotation Mode:** User records actual quotation values provided by suppliers.
+* **Simulation Mode:** User tests hypothetical rate scenarios (e.g. $+3\%$, $+7\%$). Outputs are prominently watermarked:
+  `[ SIMULATION / NOT AN ACTUAL SUPPLIER QUOTATION ]`
 
 ---
 
 ## 2. Directory Structure
 
-```
-F:\Emon\Quotation Preparation\
+```text
+D:\Quotation Preparation\
 │
-├── config/
-│   ├── __init__.py
-│   ├── settings.py           # Base directories, app constants, paths
-│   └── categories.json       # Category registry and template path mappings
+├── config/                   # Configuration settings and category definitions
+│   ├── categories.json
+│   └── settings.py
+│
+├── samples/                  # Master reference documents (uploaded once)
+│   ├── stationery/
+│   │   ├── estimate/         # estimate-stationary.docx (Authoritative reference)
+│   │   └── quotation/        # Stationary-1.docx (Authoritative reference)
+│   ├── electrical_supply/
+│   ├── general_supply/
+│   ├── mechanical_supply/
+│   ├── other/
+│   └── vehicle_repair/
+│
+├── templates/                # Reusable document pads
+│   ├── estimate_formats/
+│   └── quotation_pads/
+│       └── stationery/
+│           ├── Stationary-1.docx  # Supplier 1 Pad (EMF vector header)
+│           ├── Stationary-2.docx  # Supplier 2 Pad (JPG header)
+│           └── Stationary-3.docx  # Supplier 3 Pad (Clean text header)
 │
 ├── src/
-│   ├── __init__.py
-│   ├── core/                 # Business logic and domain models
-│   │   ├── __init__.py
-│   │   ├── models.py         # Data contracts (ProcurementRequest, QuotationData, etc.)
-│   │   └── calculator.py     # BaseCalculationEngine interface (rules plugged in later)
-│   │
-│   ├── generators/           # Template rendering and document creation
-│   │   ├── __init__.py
-│   │   ├── docx_generator.py # DOCX template rendering engine (docxtpl)
+│   ├── core/
+│   │   ├── models.py         # Normalized Pydantic domain models
+│   │   ├── calculator.py     # Pure business logic and calculation engine
+│   │   ├── bangla_words.py   # Dynamic Bengali number & currency-to-words converter
+│   │   └── validation.py     # Input and request validation rules
+│   ├── generators/
+│   │   ├── docx_generator.py # High-fidelity Word document generation engine
 │   │   └── pdf_converter.py  # Native Windows PDF export interface
-│   │
-│   └── ui/                   # Windows Desktop UI
-│       ├── __init__.py
+│   └── ui/
 │       └── main_window.py    # Desktop GUI window interface
 │
-├── templates/                # Original template store (preserving original formats)
-│   ├── quotation_pads/       # Quotation pad templates (.docx / .xlsx)
-│   │   ├── stationery/
-│   │   ├── vehicle_repair/
-│   │   ├── mechanical_supply/
-│   │   ├── electrical_supply/
-│   │   ├── general_supply/
-│   │   └── other/
-│   │
-│   └── estimate_formats/     # Estimate templates (.docx / .xlsx)
-│       ├── stationery/
-│       ├── vehicle_repair/
-│       ├── mechanical_supply/
-│       ├── electrical_supply/
-│       ├── general_supply/
-│       └── other/
-│
-├── output/                   # Target directory for generated quotations and estimates
-├── main.py                   # Application verification & entry point
+├── output/                   # Generated documents (git-ignored)
+├── tests/                    # Automated unit and integration test suite
+├── main.py                   # Application entry point and verification
 ├── requirements.txt          # Python dependencies
-└── README.md                 # Project documentation & guidelines
+└── .gitignore                # Git exclusions
 ```
 
 ---
 
-## 3. Recommended Python Libraries
+## 3. Automated Testing
 
-| Library | Role | Rationale |
-| :--- | :--- | :--- |
-| **`PySide6`** | Desktop GUI | Official Qt for Python framework. Native look and feel on Windows, rock-solid table views, DPI scaling, and professional enterprise appearance. |
-| **`docxtpl`** | DOCX Generation | Wraps `python-docx` with Jinja2 templating. It enables using your **exact original Word files** as templates with placeholders (e.g., `{{ item.name }}`), guaranteeing 100% preservation of fonts, margins, headers, and letterhead logos. |
-| **`python-docx`** | Low-level Word manipulation | Used alongside `docxtpl` for programmatic table row manipulation or dynamic cell formatting. |
-| **`openpyxl`** | Spreadsheet Generation | Used if any estimate format or quotation schedule is in Microsoft Excel format (`.xlsx`). |
-| **`pywin32`** | Native PDF Conversion | Uses Windows COM automation to drive Word/Excel to export PDFs directly. Delivers 100% fidelity without formatting bugs common in 3rd-party rendering engines. |
-| **`pydantic`** | Data Validation | Enforces strict validation on procurement numbers, quantities, and user inputs. |
-| **`pyinstaller`** | Distribution | Packages the Python application into a standalone `.exe` for distribution on Windows machines. |
+Run the complete test suite:
 
----
+```powershell
+python -m unittest discover tests
+```
 
-## 4. How Quotation Templates Are Organized
-
-Templates are organized by **category**:
-- Each procurement category has its own folder in `templates/quotation_pads/<category_id>/`.
-- Inside each category folder, you can place the 3 distinct quotation pad files (for example, `pad_1.docx`, `pad_2.docx`, `pad_3.docx`).
-- This design ensures you can keep individual letterheads, vendor designs, or official pads completely separate for each category.
+Tests verify:
+- Accurate calculation reproduction against sample reference data.
+- Centralized rounding policy (`ROUND_HALF_UP`).
+- Bengali number and currency-to-words conversion.
+- Input validation (missing fields, duplicate serials, negative values).
+- DOCX document generation without modifying templates or samples.
 
 ---
 
-## 5. How Different Procurement Categories Are Handled
+## 4. Running the System Verification
 
-- **Registry Driven (`config/categories.json`)**: Categories are registered in a central JSON configuration. Adding a new category requires only adding an entry to this file and creating the corresponding folder.
-- **Custom Schema & Fields**: Certain categories may have specialized fields (for example, Vehicle Repair may require Vehicle Registration Number or Odometer reading, whereas Stationery requires standard item lists). The data model uses extensible metadata fields (`extra_fields`) so each category can handle unique fields without altering the core system.
-- **Category-specific Templates**: The system matches the user's selected category to its designated quotation pads and estimate sheet automatically.
-
----
-
-## 6. Separation of Calculation Logic from Document Generation
-
-The application strictly separates **computation** from **presentation**:
-1. **Input Phase**: The user enters the procurement items and the Total Estimated Cost via the UI.
-2. **Calculation Engine (`src/core/calculator.py`)**: 
-   - A pure Python calculation function processes the figures according to your exact procurement and distribution rules.
-   - It outputs pure data structures (`QuotationData`, `EstimateData`) containing resolved quantities, unit prices, sub-totals, and grand totals.
-   - It has **zero dependency** on Word, Excel, or UI code.
-3. **Template Engine (`src/generators/docx_generator.py`)**:
-   - Takes the output data dictionary and passes it directly to `docxtpl`.
-   - Replaces the placeholders in your original documents without touching any calculations.
-
----
-
-## 7. Next Step: Adding Your First Quotation-Pad Template
-
-The project structure is ready. In the next step:
-1. Provide your first quotation-pad template file (e.g. `.docx`).
-2. Indicate which category it belongs to (e.g., `stationery`, `vehicle_repair`, etc.).
-3. We will inspect its layout, table structure, and fields to prepare the exact placeholder mapping.
+```powershell
+python main.py
+```
