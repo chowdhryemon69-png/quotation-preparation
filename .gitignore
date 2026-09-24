@@ -1,0 +1,25 @@
+# Byte-compiled / optimized files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments & local environment variables
+.env
+.venv/
+venv/
+env/
+ENV/
+
+# Application generated outputs (keep directory with .gitkeep)
+output/*
+!output/.gitkeep
+
+# IDE / Editor configuration & caches
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Operating System files
+Thumbs.db
+.DS_Store

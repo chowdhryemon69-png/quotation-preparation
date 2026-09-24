@@ -1,0 +1,16 @@
+# Core Document Processing
+docxtpl>=0.16.8
+python-docx>=1.1.2
+openpyxl>=3.1.5
+
+# Windows Native Document to PDF Conversion
+pywin32>=308; sys_platform == 'win32'
+
+# Data Validation & Serialization
+pydantic>=2.10.0
+
+# Desktop GUI Framework
+PySide6>=6.8.0
+
+# Optional standalone executable building
+pyinstaller>=6.11.0

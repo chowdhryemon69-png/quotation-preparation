@@ -1,0 +1,46 @@
+{
+  "categories": [
+    {
+      "id": "stationery",
+      "display_name": "Stationery",
+      "quotation_pad_directory": "quotation_pads/stationery",
+      "estimate_directory": "estimate_formats/stationery",
+      "description": "Stationery procurement quotations and estimates"
+    },
+    {
+      "id": "vehicle_repair",
+      "display_name": "Vehicle Repair",
+      "quotation_pad_directory": "quotation_pads/vehicle_repair",
+      "estimate_directory": "estimate_formats/vehicle_repair",
+      "description": "Vehicle repair works quotations and estimates"
+    },
+    {
+      "id": "mechanical_supply",
+      "display_name": "Mechanical Supply",
+      "quotation_pad_directory": "quotation_pads/mechanical_supply",
+      "estimate_directory": "estimate_formats/mechanical_supply",
+      "description": "Mechanical supply quotations and estimates"
+    },
+    {
+      "id": "electrical_supply",
+      "display_name": "Electrical Supply",
+      "quotation_pad_directory": "quotation_pads/electrical_supply",
+      "estimate_directory": "estimate_formats/electrical_supply",
+      "description": "Electrical supply quotations and estimates"
+    },
+    {
+      "id": "general_supply",
+      "display_name": "General Supply",
+      "quotation_pad_directory": "quotation_pads/general_supply",
+      "estimate_directory": "estimate_formats/general_supply",
+      "description": "General office supply quotations and estimates"
+    },
+    {
+      "id": "other",
+      "display_name": "Other Categories",
+      "quotation_pad_directory": "quotation_pads/other",
+      "estimate_directory": "estimate_formats/other",
+      "description": "Miscellaneous procurement quotations and estimates"
+    }
+  ]
+}
