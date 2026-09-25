@@ -78,19 +78,38 @@ class TestBazarCommitteeOrderGenerator(unittest.TestCase):
 
     def test_generate_stores_order(self):
         """Generate Stores Bazar Committee Order and inspect output."""
+        import zipfile
+        import xml.etree.ElementTree as ET
+
         out_file = self.test_dir / "Bazar_Committee_Order.docx"
         res = BazarCommitteeOrderGenerator.generate(self.record, out_file)
         self.assertEqual(res, out_file)
         self.assertTrue(out_file.exists())
 
+        # Verify docx packaging integrity
+        with zipfile.ZipFile(out_file) as zf:
+            self.assertIsNone(zf.testzip())
+            xml_content = zf.read("word/document.xml")
+            ET.fromstring(xml_content)
+
         doc = docx.Document(str(out_file))
         # Inspect main order paragraph (P12)
         p12_text = doc.paragraphs[12].text
         self.assertIn("Procurement of Paints, Thinner, etc. for MMD1.", p12_text)
-        self.assertIn("২৪/০৯/২০২৬", doc.paragraphs[8].text)
+        # Ensure concluding sentence was NOT truncated
+        self.assertTrue(
+            p12_text.endswith("চট্টগ্রামের উদ্দেশে কর্মস্থল ত্যাগ করবেন এবং বাজার দর তালিকা পেশ করবেন।"),
+            f"P12 truncated! Ending: {p12_text[-50:]}",
+        )
+        # Verify date memo lines P8 and P15
+        self.assertIn("২৪/০৯/২০২৬ ইং", doc.paragraphs[8].text)
+        self.assertIn("২৪/০৯/২০২৬ ইং", doc.paragraphs[15].text)
 
     def test_generate_rm_order(self):
         """Generate R&M Bazar Committee Order and inspect output."""
+        import zipfile
+        import xml.etree.ElementTree as ET
+
         rm_record = ProcurementRecord(
             date="2026-09-24",
             title='Repair and Maintenance of Vehicle No 123',
@@ -103,10 +122,25 @@ class TestBazarCommitteeOrderGenerator(unittest.TestCase):
         self.assertEqual(res, out_file)
         self.assertTrue(out_file.exists())
 
+        # Verify docx packaging integrity
+        with zipfile.ZipFile(out_file) as zf:
+            self.assertIsNone(zf.testzip())
+            xml_content = zf.read("word/document.xml")
+            ET.fromstring(xml_content)
+
         doc = docx.Document(str(out_file))
         p11_text = doc.paragraphs[11].text
         self.assertIn("Repair and Maintenance of Vehicle No 123", p11_text)
-        self.assertIn("২৪/০৯/২০২৬", doc.paragraphs[8].text)
+        # Ensure concluding sentence was NOT truncated
+        self.assertTrue(
+            p11_text.endswith("চট্টগ্রামের উদ্দেশে কর্মস্থল ত্যাগ করিবেন এবং বাজার দর তালিকা পেশ করিবেন।"),
+            f"P11 truncated! Ending: {p11_text[-50:]}",
+        )
+        # Verify no stray conjunction remnants from the original template
+        self.assertNotIn(" ও ", p11_text[:120])
+        # Verify date memo lines P8 and P14
+        self.assertIn("২৪/০৯/২০২৬ ইং", doc.paragraphs[8].text)
+        self.assertIn("২৪/০৯/২০২৬ ইং", doc.paragraphs[14].text)
 
 
 if __name__ == "__main__":

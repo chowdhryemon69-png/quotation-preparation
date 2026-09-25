@@ -111,19 +111,19 @@ class BazarCommitteeOrderGenerator:
             # Update Title in order body paragraph
             if "বাজার দর যাচাই" in txt or "বাজার দর" in txt:
                 # Stores template title run replacement
-                for r in p.runs:
-                    if r.font.name == "Times New Roman" and len(r.text.strip("“” ")) > 3:
-                        r.text = scope_title
-                # R&M template title run replacement
-                for idx, r in enumerate(p.runs):
-                    if "Repair and Maintenance of Double Cabin" in r.text:
-                        if idx == 2:
-                            r.text = f'“{scope_title}”'
-                        elif idx in (3, 4, 5):
-                            r.text = ""
+                if "Repair and Maintenance of Double Cabin" in txt:
+                    # R&M template title run replacement
+                    if len(p.runs) > 6:
+                        p.runs[2].text = f"“{scope_title}” "
+                        for i in (3, 4, 5, 6):
+                            p.runs[i].text = ""
+                else:
+                    for r in p.runs:
+                        if r.font.name == "Times New Roman" and len(r.text.strip("“” ")) > 3:
+                            r.text = scope_title
 
-            # Update dates in memo lines
-            if "তারিখ:" in txt and bn_date:
+            # Update dates in memo lines only (must contain "স্মারক নং:" and "তারিখ:", not the order body)
+            if "স্মারক নং:" in txt and "তারিখ:" in txt and "বাজার দর" not in txt and bn_date:
                 found_tarikh = False
                 for idx, r in enumerate(p.runs):
                     if "তারিখ" in r.text:

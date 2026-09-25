@@ -1093,7 +1093,7 @@ class ProcurementEntryWindow:
 
         out_dir = Path(output_dir) if output_dir else get_procurement_output_dir(record.title)
         out_dir.mkdir(parents=True, exist_ok=True)
-        order_path = get_bazar_committee_order_output_path(record.title, out_dir)
+        order_path = out_dir / "Bazar_Committee_Order.docx"
 
         try:
             BazarCommitteeOrderGenerator.generate(record, order_path, template_path=tpl_file)

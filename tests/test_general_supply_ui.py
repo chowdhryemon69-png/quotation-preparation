@@ -242,6 +242,42 @@ class TestGeneralSupplyUI(unittest.TestCase):
         for doc_key, doc_path in results.items():
             self.assertTrue(doc_path.exists(), f"File for {doc_key} does not exist at {doc_path}")
 
+        # Assert all files are directly inside the flat output folder (no nested subdirectories)
+        self.assertEqual(results["bazar_committee_order"], self.test_output / "Bazar_Committee_Order.docx")
+        subdirs = [p for p in self.test_output.iterdir() if p.is_dir()]
+        self.assertEqual(subdirs, [], f"Unexpected subdirectories created: {subdirs}")
+
+    def test_ui_generate_all_repeated_runs_no_duplicates_or_subdirs(self):
+        """Verify repeated calls to generate_all_documents overwrite cleanly without duplicate files or nested dirs."""
+        seed_path = Path("D:/Quotation Preparation/data/drafts/general_supply_14_items.json")
+        self.app.load_draft(file_path=str(seed_path))
+
+        # First run
+        res1 = self.app.generate_all_documents(output_dir=self.test_output, overwrite=True)
+        self.assertIsNotNone(res1)
+        files_run1 = sorted([p.name for p in self.test_output.iterdir() if p.is_file()])
+
+        # Second run (immediate repeat)
+        res2 = self.app.generate_all_documents(output_dir=self.test_output, overwrite=True)
+        self.assertIsNotNone(res2)
+        files_run2 = sorted([p.name for p in self.test_output.iterdir() if p.is_file()])
+
+        expected_files = sorted([
+            "Estimate.docx",
+            "Quotation_1.docx",
+            "Quotation_2.docx",
+            "Quotation_3.docx",
+            "Bazar_Committee_Order.docx",
+            "eGP_Technical_Specification.csv",
+            "eGP_Price_Schedule_of_Goods.csv",
+        ])
+        self.assertEqual(files_run1, expected_files)
+        self.assertEqual(files_run2, expected_files)
+
+        # Confirm zero subdirectories created across repeat generations
+        subdirs = [p for p in self.test_output.iterdir() if p.is_dir()]
+        self.assertEqual(subdirs, [], f"Unexpected subdirectories on repeat run: {subdirs}")
+
 
 if __name__ == "__main__":
     unittest.main()
