@@ -81,4 +81,13 @@ def verify_environment():
 
 
 if __name__ == "__main__":
-    verify_environment()
+    if "--verify" in sys.argv or "--cli" in sys.argv:
+        verify_environment()
+    else:
+        print("=" * 65)
+        print(f" Launching {APP_NAME} (v{APP_VERSION})...")
+        print(" Application window opened. Close window to return to console.")
+        print("=" * 65)
+        from src.ui.main_window import ProcurementEntryWindow
+        app = ProcurementEntryWindow()
+        app.run()

@@ -1,0 +1,72 @@
+[
+  {
+    "name_en": "Md. Arkiarem Chowdhury Emon",
+    "name_bn": "মোঃ আরকিয়ারেম চৌধুরী ইমন",
+    "designation_en": "Assistant Engineer",
+    "designation_bn": "সহকারী প্রকৌশলী",
+    "department": "MMD-1",
+    "office": "KHS, BPDB, Kaptai",
+    "role": "Member Secretary",
+    "employee_id": "1-02704"
+  },
+  {
+    "name_en": "Tareque Ahmed",
+    "name_bn": "তারেক আহমেদ",
+    "designation_en": "Assistant Engineer",
+    "designation_bn": "সহকারী প্রকৌশলী",
+    "department": "MMD-2",
+    "office": "KHS, BPDB, Kaptai",
+    "role": "Member",
+    "employee_id": "1-02654"
+  },
+  {
+    "name_en": "Abhijit Chandra Paul",
+    "name_bn": "অভিজিৎ চন্দ্র পাল",
+    "designation_en": "Sub-Divisional Engineer",
+    "designation_bn": "উপ-বিভাগীয় প্রকৌশলী",
+    "department": "EMD-2",
+    "office": "KHS, BPDB, Kaptai",
+    "role": "Member",
+    "employee_id": "01-02283"
+  },
+  {
+    "name_en": "Md. Koysul Bari",
+    "name_bn": "মোঃ কায়সুল বারী",
+    "designation_en": "Executive Engineer",
+    "designation_bn": "নির্বাহী প্রকৌশলী",
+    "department": "MMD-1",
+    "office": "KHS, BPDB, Kaptai",
+    "role": "Chairperson",
+    "employee_id": "1-01948"
+  },
+  {
+    "name_en": "Mahmud Hasan",
+    "name_bn": "মাহমুদ হাসান",
+    "designation_en": "Manager (SE)",
+    "designation_bn": "ব্যবস্থাপক (তত্ত্বাবধায়ক প্রকৌশলী)",
+    "department": "KHS",
+    "office": "KHS, BPDB, Kaptai",
+    "role": "Approved by",
+    "employee_id": "01-1421"
+  },
+  {
+    "name_en": "Md. Rezaul Karim",
+    "name_bn": "মোঃ রেজাউল করিম",
+    "designation_en": "Assistant Engineer",
+    "designation_bn": "সহকারী প্রকৌশলী",
+    "department": "EMD-2",
+    "office": "KHS, BPDB, Kaptai",
+    "role": "Member",
+    "employee_id": ""
+  },
+  {
+    "name_en": "Md. Kamrul Hasan",
+    "name_bn": "মোঃ কামরুল হাসান",
+    "designation_en": "Assistant Engineer",
+    "designation_bn": "সহকারী প্রকৌশলী",
+    "department": "EMD-1",
+    "office": "KHS, BPDB, Kaptai",
+    "role": "Member",
+    "employee_id": ""
+  }
+]

@@ -1,25 +1,27 @@
 """
-Centralized Calculation Engine for Procurement Estimates and Quotations.
+Centralized Calculation Engine for Procurement Estimates and Quotations (Milestone 2).
 
-Adheres strictly to the verified procurement rules:
-1. Estimate Line Total = Quantity × Base Unit Rate
-2. Estimate Subtotal = SUM(Line Total)
-3. Percentage Additions:
-   - Contractor Profit: 10% of Subtotal
-   - Establishment Cost: 2% of Subtotal
-   - Income Tax / AIT: 5% of Subtotal
-   - Combined Addition: (10% + 2% + 5%) = 17% of Subtotal
-4. Gross-Inclusive 10% VAT:
-   - Net Before VAT = Subtotal + Combined Addition
-   - Grand Total = Net Before VAT / (1 - VAT Rate)
-   - VAT = Grand Total - Net Before VAT (i.e. 10% of Grand Total)
-5. Quotation Base = Estimate Item Subtotal / Item Base Rates (strictly before 17% additions and VAT)
-6. Quotation Total = SUM(Supplier Unit Rates) (Unit schedule quantity = 1)
-7. Quotation Comparative Analytics and Simulation Engine
+Core Architectural Tenet:
+Single Source of Truth:
+Procurement Item Schedule -> Quotation 1 Rates (Lowest / Base Quotation)
+      │
+      ├──────────────► Estimate Base Value = SUM(Quantity × Q1 Unit Rate)
+      │
+      ├──────────────► Quotation 2 Rates (Item rates adjusted by +3% to +10%)
+      │
+      └──────────────► Quotation 3 Rates (Item rates adjusted by +3% to +10%)
+
+Consistent Monetary Rounding Rule:
+For every item in an adjusted quotation (Q2, Q3):
+1. Calculate adjusted item rate: raw_rate = Q1_Rate × (1 + adjustment% / 100)
+2. Apply the project's monetary rounding policy: adjusted_rate = round_monetary(raw_rate)
+3. Calculate line total: line_total = quantity × adjusted_rate
+4. Sum line totals: total = SUM(line_totals)
+5. Use the resulting sum as the quotation total.
 """
 
 from decimal import Decimal, ROUND_HALF_UP
-from typing import List, Union
+from typing import List, Union, Optional, Dict
 from src.core.models import (
     ProcurementItem,
     EstimateSummary,
@@ -27,6 +29,7 @@ from src.core.models import (
     SupplierQuotation,
     QuotationComparisonItem,
     QuotationComparison,
+    ThreeQuotationPackage,
 )
 from src.core.bangla_words import amount_to_bangla_words
 
@@ -34,6 +37,10 @@ from src.core.bangla_words import amount_to_bangla_words
 # Centralized monetary rounding policy (standard half-up to whole Taka)
 MONEY_EXPONENT = Decimal("1")
 RATE_EXPONENT = Decimal("0.01")
+
+# Permitted adjustment range for Quotation 2 and Quotation 3
+MIN_ADJUSTMENT_PCT = Decimal("3.0")
+MAX_ADJUSTMENT_PCT = Decimal("10.0")
 
 
 def round_monetary(amount: Union[Decimal, float, int]) -> Decimal:
@@ -46,7 +53,7 @@ def round_monetary(amount: Union[Decimal, float, int]) -> Decimal:
 
 
 def round_rate(rate: Union[Decimal, float, int]) -> Decimal:
-    """Rounds a unit rate to 2 decimal places if needed, or whole if integer."""
+    """Rounds a unit rate to 2 decimal places if fractional, or whole Taka if integer."""
     dec = Decimal(str(rate))
     if dec == dec.to_integral():
         return dec.quantize(MONEY_EXPONENT, rounding=ROUND_HALF_UP)
@@ -152,24 +159,189 @@ def calculate_estimate(
     )
 
 
+def calculate_estimate_from_quotation(
+    quotation: SupplierQuotation,
+    profit_rate: Decimal = Decimal("0.10"),
+    establishment_rate: Decimal = Decimal("0.02"),
+    income_tax_rate: Decimal = Decimal("0.05"),
+    vat_rate: Decimal = Decimal("0.10"),
+) -> EstimateSummary:
+    """
+    Calculate the official Estimate using Quotation 1 as the single source of truth.
+    Base Value = SUM(Item Quantity × Quotation 1 Unit Rate).
+    Then applies:
+    - 10% Contractor Profit
+    - 2% Establishment Cost
+    - 5% Income Tax / AIT
+    = 17% Combined Addition
+    Net Before VAT = Base Value + 17%
+    Grand Total = Net Before VAT / 0.90
+    VAT = Grand Total - Net Before VAT
+    """
+    procurement_items = [
+        ProcurementItem(
+            serial_no=item.serial_no,
+            description=item.description,
+            quantity=item.quantity,
+            unit=item.unit,
+            base_rate=item.supplier_rate,
+        )
+        for item in quotation.items
+    ]
+    return calculate_estimate(
+        procurement_items,
+        profit_rate=profit_rate,
+        establishment_rate=establishment_rate,
+        income_tax_rate=income_tax_rate,
+        vat_rate=vat_rate,
+    )
+
+
 def calculate_quotation_total(items: List[QuotationItem]) -> Decimal:
     """
     Quotation total = SUM(Supplier Unit Rates).
-    In the quotation schedule, quantity is constant 1, so total equals the sum of rates.
+    Preserved for schedule rate totals.
     """
     total = sum(item.supplier_rate for item in items)
     return round_monetary(total)
 
 
+def calculate_quotation_base_total(items: List[QuotationItem]) -> Decimal:
+    """
+    Quotation base total = SUM(Quantity × Supplier Unit Rate).
+    This is the procurement contract value and the basis of the estimate.
+    """
+    total = sum(item.quantity * item.supplier_rate for item in items)
+    return round_monetary(total)
+
+
+def generate_adjusted_quotation(
+    base_quotation: SupplierQuotation,
+    adjustment_pct: Union[Decimal, float, int],
+    supplier_id: str,
+    supplier_name: str,
+    template_filename: str,
+    quotation_no: str = "",
+    quotation_date: str = "",
+    is_simulation: bool = False,
+    validate_range: bool = True,
+) -> SupplierQuotation:
+    """
+    Generate an adjusted supplier quotation (Quotation 2 or Quotation 3)
+    derived from Quotation 1 by adjusting individual item rates.
+
+    Follows the mandatory 5-step rounding rule:
+    1. Calculate adjusted item rate: Q1_Rate × (1 + adjustment% / 100)
+    2. Apply the project's monetary rounding policy: round_monetary(adjusted_rate)
+    3. Calculate line total: quantity × adjusted_rate
+    4. Sum line totals: base_total = SUM(line_totals)
+    5. Use resulting sum as quotation total.
+
+    Enforces that adjustment_pct is between 3.0% and 10.0%.
+    """
+    adj_dec = Decimal(str(adjustment_pct))
+    if validate_range:
+        if not (MIN_ADJUSTMENT_PCT <= adj_dec <= MAX_ADJUSTMENT_PCT):
+            raise ValueError(
+                f"Adjustment percentage must be between {MIN_ADJUSTMENT_PCT}% and {MAX_ADJUSTMENT_PCT}%. "
+                f"Got: {adj_dec}%"
+            )
+
+    adj_factor = Decimal("1") + (adj_dec / Decimal("100"))
+    adjusted_items = []
+
+    for item in base_quotation.items:
+        # Step 1 & 2: Calculate and round individual item rate
+        adjusted_rate = round_monetary(item.supplier_rate * adj_factor)
+        adjusted_items.append(
+            QuotationItem(
+                serial_no=item.serial_no,
+                description=item.description,
+                unit=item.unit,
+                quantity=item.quantity,
+                supplier_rate=adjusted_rate,
+            )
+        )
+
+    # Step 3, 4, 5: Sum line totals for base_total, and sum rates for schedule_total
+    base_total = calculate_quotation_base_total(adjusted_items)
+    schedule_total = calculate_quotation_total(adjusted_items)
+
+    in_words = amount_to_bangla_words(base_total)
+
+    return SupplierQuotation(
+        supplier_id=supplier_id,
+        supplier_name=supplier_name,
+        quotation_no=quotation_no or f"{supplier_id.upper()}-AUTO",
+        quotation_date=quotation_date or base_quotation.quotation_date,
+        template_filename=template_filename,
+        items=adjusted_items,
+        total_amount=base_total,
+        schedule_total=schedule_total,
+        adjustment_percentage=adj_dec,
+        amount_in_words=in_words,
+        is_simulation=is_simulation,
+        simulation_label="SIMULATION / NOT AN ACTUAL SUPPLIER QUOTATION" if is_simulation else None,
+    )
+
+
+def simulate_quotation_rates(
+    base_items: List[ProcurementItem],
+    adjustment_pct: Union[Decimal, float, int],
+    supplier_id: str,
+    supplier_name: str,
+    template_filename: str,
+    quotation_no: str = "",
+    quotation_date: str = "",
+) -> SupplierQuotation:
+    """
+    Generate hypothetical rate scenarios for planning and simulation.
+    Preserves backward compatibility while tagging output explicitly as SIMULATION.
+    """
+    adj_dec = Decimal(str(adjustment_pct))
+    adj_factor = Decimal("1") + (adj_dec / Decimal("100"))
+    quotation_items = []
+
+    for item in base_items:
+        simulated_rate = round_monetary(item.base_rate * adj_factor)
+        quotation_items.append(
+            QuotationItem(
+                serial_no=item.serial_no,
+                description=item.description,
+                unit=item.unit,
+                quantity=item.quantity,
+                supplier_rate=simulated_rate,
+            )
+        )
+
+    base_total = calculate_quotation_base_total(quotation_items)
+    schedule_total = calculate_quotation_total(quotation_items)
+    in_words = amount_to_bangla_words(base_total)
+
+    return SupplierQuotation(
+        supplier_id=supplier_id,
+        supplier_name=supplier_name,
+        quotation_no=quotation_no or f"SIM-{supplier_id.upper()}",
+        quotation_date=quotation_date,
+        template_filename=template_filename,
+        items=quotation_items,
+        total_amount=base_total,
+        schedule_total=schedule_total,
+        adjustment_percentage=adj_dec,
+        amount_in_words=in_words,
+        is_simulation=True,
+        simulation_label="SIMULATION / NOT AN ACTUAL SUPPLIER QUOTATION",
+    )
+
+
 def compare_quotations(quotations: List[SupplierQuotation]) -> QuotationComparison:
     """
-    Mathematical comparison of supplier quotations against the lowest quotation.
-    Calculates differences and percentage differences without predetermining tender outcomes.
+    Mathematical comparison of supplier quotations against the lowest quotation (Quotation 1).
+    Calculates differences and percentage differences without tender bias or winner designation.
     """
     if not quotations:
         return QuotationComparison()
 
-    # Find lowest total
     valid_quotes = [q for q in quotations if q.total_amount > 0]
     if not valid_quotes:
         return QuotationComparison()
@@ -205,47 +377,111 @@ def compare_quotations(quotations: List[SupplierQuotation]) -> QuotationComparis
     )
 
 
-def simulate_quotation_rates(
-    base_items: List[ProcurementItem],
-    adjustment_pct: Union[Decimal, float, int],
-    supplier_id: str,
-    supplier_name: str,
-    template_filename: str,
-    quotation_no: str = "",
-    quotation_date: str = "",
-) -> SupplierQuotation:
+def build_three_quotation_package(
+    items: List[ProcurementItem],
+    q2_adjustment_pct: Union[Decimal, float, int],
+    q3_adjustment_pct: Union[Decimal, float, int],
+    supplier_names: Optional[Dict[str, str]] = None,
+    quotation_numbers: Optional[Dict[str, str]] = None,
+    quotation_dates: Optional[Dict[str, str]] = None,
+    templates: Optional[Dict[str, str]] = None,
+    is_simulation: bool = False,
+) -> ThreeQuotationPackage:
     """
-    Generate hypothetical rate scenarios for planning and simulation.
-    Adjusts base rates by (1 + adjustment_pct/100).
-    Explicitly tags the output as a SIMULATION.
+    Single Source of Truth Coordinator:
+    Constructs the entire three-quotation workflow:
+    1. Quotation 1 (Base rates)
+    2. Quotation 2 (+3-10% item rates)
+    3. Quotation 3 (+3-10% item rates)
+    4. Estimate (derived directly from Quotation 1)
+    5. Quotation Comparison
     """
-    adj_factor = Decimal("1") + (Decimal(str(adjustment_pct)) / Decimal("100"))
-    quotation_items = []
+    names = supplier_names or {
+        "supplier_1": "‡gmvm© i‡qj †÷kbvix",
+        "supplier_2": "‡gmvm© wgRvb GÐ eªv`vim",
+        "supplier_3": "‡gmvm© jybv †÷kbvix",
+    }
+    q_nos = quotation_numbers or {
+        "supplier_1": "Q1-01",
+        "supplier_2": "Q2-02",
+        "supplier_3": "Q3-03",
+    }
+    dates = quotation_dates or {
+        "supplier_1": "24-09-2026",
+        "supplier_2": "24-09-2026",
+        "supplier_3": "24-09-2026",
+    }
+    tmpl = templates or {
+        "supplier_1": "Stationary-1.docx",
+        "supplier_2": "Stationary-2.docx",
+        "supplier_3": "Stationary-3.docx",
+    }
 
-    for item in base_items:
-        simulated_rate = round_rate(item.base_rate * adj_factor)
-        quotation_items.append(
-            QuotationItem(
-                serial_no=item.serial_no,
-                description=item.description,
-                unit=item.unit,
-                quantity=Decimal("1"),
-                supplier_rate=simulated_rate,
-            )
+    # 1. Build Quotation 1 from normalized items
+    q1_items = [
+        QuotationItem(
+            serial_no=it.serial_no,
+            description=it.description,
+            unit=it.unit,
+            quantity=it.quantity,
+            supplier_rate=it.base_rate,
         )
+        for it in items
+    ]
+    q1_base_total = calculate_quotation_base_total(q1_items)
+    q1_schedule_total = calculate_quotation_total(q1_items)
+    q1_in_words = amount_to_bangla_words(q1_base_total)
 
-    total = calculate_quotation_total(quotation_items)
-    in_words = amount_to_bangla_words(total)
+    q1 = SupplierQuotation(
+        supplier_id="supplier_1",
+        supplier_name=names["supplier_1"],
+        quotation_no=q_nos["supplier_1"],
+        quotation_date=dates["supplier_1"],
+        template_filename=tmpl["supplier_1"],
+        items=q1_items,
+        total_amount=q1_base_total,
+        schedule_total=q1_schedule_total,
+        adjustment_percentage=Decimal("0.0"),
+        amount_in_words=q1_in_words,
+        is_simulation=is_simulation,
+    )
 
-    return SupplierQuotation(
-        supplier_id=supplier_id,
-        supplier_name=supplier_name,
-        quotation_no=quotation_no or f"SIM-{supplier_id.upper()}",
-        quotation_date=quotation_date,
-        template_filename=template_filename,
-        items=quotation_items,
-        total_amount=total,
-        amount_in_words=in_words,
-        is_simulation=True,
-        simulation_label="SIMULATION / NOT AN ACTUAL SUPPLIER QUOTATION",
+    # 2. Build Quotation 2 (adjusted rates)
+    q2 = generate_adjusted_quotation(
+        base_quotation=q1,
+        adjustment_pct=q2_adjustment_pct,
+        supplier_id="supplier_2",
+        supplier_name=names["supplier_2"],
+        template_filename=tmpl["supplier_2"],
+        quotation_no=q_nos["supplier_2"],
+        quotation_date=dates["supplier_2"],
+        is_simulation=is_simulation,
+    )
+
+    # 3. Build Quotation 3 (adjusted rates)
+    q3 = generate_adjusted_quotation(
+        base_quotation=q1,
+        adjustment_pct=q3_adjustment_pct,
+        supplier_id="supplier_3",
+        supplier_name=names["supplier_3"],
+        template_filename=tmpl["supplier_3"],
+        quotation_no=q_nos["supplier_3"],
+        quotation_date=dates["supplier_3"],
+        is_simulation=is_simulation,
+    )
+
+    # 4. Calculate Estimate from Quotation 1
+    estimate = calculate_estimate_from_quotation(q1)
+
+    # 5. Quotation Comparison
+    comparison = compare_quotations([q1, q2, q3])
+
+    return ThreeQuotationPackage(
+        quotation_1=q1,
+        quotation_2=q2,
+        quotation_3=q3,
+        estimate=estimate,
+        comparison=comparison,
+        q2_adjustment_pct=Decimal(str(q2_adjustment_pct)),
+        q3_adjustment_pct=Decimal(str(q3_adjustment_pct)),
     )

@@ -18,7 +18,12 @@ from src.core.calculator import calculate_estimate, calculate_quotation_total, s
 from src.generators.docx_generator import StationeryEstimateGenerator, StationeryQuotationGenerator
 
 
+@unittest.skipUnless(
+    Path("D:/Quotation Preparation/templates/quotation_pads/stationery/Stationary-1.docx").exists(),
+    "Legacy stationery templates not present",
+)
 class TestDocxGenerator(unittest.TestCase):
+
 
     def setUp(self):
         self.base_dir = Path("D:/Quotation Preparation")

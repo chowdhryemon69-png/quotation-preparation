@@ -1,27 +1,33 @@
 """
-High-Fidelity Document Generation Engine for Stationery Procurement.
+High-Fidelity Document Generation Engine for Stationery Procurement (Milestone 3).
 
-Generates:
+Sample-Driven Architecture:
 1. Estimate Document (`output/estimate_stationery.docx`):
-   - Legal page layout (8.5" x 14") with verified exact margins
-   - 6-column item schedule (SL, Description, Quantity, Unit, Base Rate, Line Total)
-   - Verified 4-tier calculation summary rows (Subtotal, 17% Additions, 10% VAT, Grand Total)
-   - Dynamic Bengali amount-in-words conversion
-   - 4-member Specification & Estimation Committee block
-   - 3-member Recommendation & Approval block
+   - Derives directly from the master sample `samples/stationery/estimate/estimate-stationary.docx` (READ-ONLY)
+   - Preserves 100% of the Legal page layout (8.5" x 14"), margins, borders, and section properties
+   - Populates the 6-column item schedule (SL, Description, Quantity in Bengali digits, Unit, Base Rate, Line Total)
+   - Populates the 4 verified calculation summary rows (Subtotal, 17% Additions, 10% VAT, Grand Total)
+   - Populates the dynamic Bengali amount-in-words paragraph
+   - Preserves the 4-member Specification & Estimation Committee block (Table 1)
+   - Preserves the 3-member Recommendation & Approval block (Table 2)
 
-2. Supplier Quotations (`output/quotation_supplier_1.docx`, etc.):
-   - Preserves original supplier letterheads, EMF/JPG embedded media, and geometry
-   - A4 page layout
-   - 5-column rate schedule (SL, Description, Quantity='১', Unit, Supplier Unit Rate)
+2. Supplier Quotations (`output/quotation_supplier_1.docx`, `output/quotation_supplier_2.docx`, `output/quotation_supplier_3.docx`):
+   - Derives directly from the official blank quotation pads:
+     - Supplier 1: `templates/quotation_pads/stationery/Stationary-1.docx` (EMF vector header preserved)
+     - Supplier 2: `templates/quotation_pads/stationery/Stationary-2.docx` (JPG raster header preserved)
+     - Supplier 3: `templates/quotation_pads/stationery/Stationary-3.docx` (Clean text header preserved)
+   - Preserves original supplier letterheads, embedded media, page geometry (A4), and margins
+   - Populates reference/date line, recipient address block, and subject
+   - Populates 5-column rate schedule (SL, Description, Quantity='১', Unit, Supplier Unit Rate)
    - Total row = SUM(Supplier Rates)
    - Dynamic Bengali amount-in-words conversion
    - Standard disclaimer statement (Profit, Overhead & VAT excluded)
    - Supplier-specific endorsement closing box
-   - Clear simulation disclaimer tagging when in planning mode
+   - Quotation documents strictly DO NOT contain estimate overhead/tax calculation rows
 """
 
 import re
+import copy
 from pathlib import Path
 from decimal import Decimal
 from typing import Optional, List
@@ -38,13 +44,15 @@ from src.core.models import (
     SupplierQuotation,
     CommitteeMember,
 )
-from src.core.bangla_words import english_to_bangla_digits
+from src.core.bangla_words import english_to_bangla_digits, amount_to_bangla_words
 
 
 # Standard Bengali Fonts
 FONT_SUTONNY = "SutonnyMJ"
 FONT_NIKOSH = "Nikosh"
 FONT_TIMES = "Times New Roman"
+
+DEFAULT_ESTIMATE_TEMPLATE = Path("D:/Quotation Preparation/samples/stationery/estimate/estimate-stationary.docx")
 
 
 def clean_xml_string(s: str) -> str:
@@ -106,180 +114,243 @@ def format_run(run, font_name: str = FONT_SUTONNY, size_pt: float = 12.0, bold: 
     rPr.append(rFonts)
 
 
-class StationeryEstimateGenerator:
-    """Generates the official stationery procurement estimate document."""
+def update_cell_text(cell, text: str, font_name: str = FONT_SUTONNY, size_pt: float = 12.0, bold: bool = False, align=WD_ALIGN_PARAGRAPH.LEFT):
+    """Replace cell text with proper font, size, boldness, and alignment."""
+    cell.paragraphs[0].text = ""
+    p = cell.paragraphs[0]
+    p.alignment = align
+    p.paragraph_format.space_before = Pt(0)
+    p.paragraph_format.space_after = Pt(0)
+    p.paragraph_format.line_spacing = 1.0
+    run = p.add_run(clean_xml_string(str(text)))
+    format_run(run, font_name=font_name, size_pt=size_pt, bold=bold)
 
-    @staticmethod
+
+class StationeryEstimateGenerator:
+    """
+    Generates the official stationery procurement estimate document.
+    Sample-driven: Uses `estimate-stationary.docx` as layout reference.
+    """
+
+    @classmethod
     def generate(
+        cls,
+        request: ProcurementRequest,
+        summary: EstimateSummary,
+        output_path: Path,
+        template_path: Optional[Path] = None,
+        committee_members: Optional[List[CommitteeMember]] = None,
+    ) -> Path:
+        """
+        Generate the Estimate DOCX document.
+        If the master reference sample exists, loads it read-only and populates it.
+        Otherwise falls back to high-fidelity programmatic creation.
+        """
+        tmpl_path = template_path or DEFAULT_ESTIMATE_TEMPLATE
+
+        if tmpl_path.exists():
+            return cls._generate_from_sample(request, summary, output_path, tmpl_path)
+        else:
+            return cls._generate_from_scratch(request, summary, output_path, committee_members)
+
+    @classmethod
+    def _generate_from_sample(
+        cls,
+        request: ProcurementRequest,
+        summary: EstimateSummary,
+        output_path: Path,
+        template_path: Path,
+    ) -> Path:
+        """Populate the estimate starting directly from the authoritative master sample."""
+        doc = docx.Document(str(template_path))
+
+        # 1. Update Subject Paragraph
+        subj_text = request.subject or "KY©dzjx cvwb we`y¨r †K‡›`ªi hvwš¿K msiÿY wefvM-1 Gi `vßwiK Kv‡R e¨env‡ii Rb¨ ‡÷kbvwi gvjvgvj mieivn Kv‡Ri cÖv°jb|"
+        if not subj_text.startswith("welq"):
+            subj_text = f"welq: {subj_text}"
+
+        for p in doc.paragraphs:
+            if "welq" in p.text:
+                p.text = ""
+                r = p.add_run(clean_xml_string(subj_text))
+                format_run(r, font_name=FONT_SUTONNY, size_pt=14.0)
+                break
+
+        # 2. Update Table 0 (Item schedule & Summary rows)
+        t0 = doc.tables[0]
+        num_items = len(summary.items)
+        existing_total_rows = len(t0.rows)
+        existing_items_count = existing_total_rows - 5  # 58 - 1 (hdr) - 4 (calc) = 53
+
+        # Dynamically adjust rows if item count differs from 53
+        if num_items < existing_items_count:
+            # Remove surplus rows before summary rows
+            for _ in range(existing_items_count - num_items):
+                t0._tbl.remove(t0.rows[1 + num_items]._tr)
+        elif num_items > existing_items_count:
+            # Clone and insert extra rows before summary rows
+            for _ in range(num_items - existing_items_count):
+                cloned_tr = copy.deepcopy(t0.rows[1]._tr)
+                t0._tbl.insert(len(t0.rows) - 4, cloned_tr)
+
+        # Populate item rows
+        for idx, item in enumerate(summary.items, start=1):
+            row = t0.rows[idx]
+
+            # 1. Serial No.
+            update_cell_text(row.cells[0], str(item.serial_no), font_name=FONT_TIMES, size_pt=12.0, align=WD_ALIGN_PARAGRAPH.CENTER)
+
+            # 2. Description
+            update_cell_text(row.cells[1], item.description, font_name=FONT_SUTONNY, size_pt=12.0, align=WD_ALIGN_PARAGRAPH.LEFT)
+
+            # 3. Quantity (Bengali digits as in sample)
+            qty_num = int(item.quantity) if item.quantity == item.quantity.to_integral() else str(item.quantity)
+            qty_str = english_to_bangla_digits(qty_num)
+            update_cell_text(row.cells[2], qty_str, font_name=FONT_NIKOSH, size_pt=12.0, align=WD_ALIGN_PARAGRAPH.CENTER)
+
+            # 4. Unit
+            update_cell_text(row.cells[3], item.unit, font_name=FONT_SUTONNY, size_pt=12.0, align=WD_ALIGN_PARAGRAPH.CENTER)
+
+            # 5. Rate
+            rate_val = f"{item.base_rate:,.0f}" if item.base_rate == item.base_rate.to_integral() else f"{item.base_rate:,.2f}"
+            update_cell_text(row.cells[4], rate_val, font_name=FONT_TIMES, size_pt=12.0, align=WD_ALIGN_PARAGRAPH.RIGHT)
+
+            # 6. Line Total
+            line_tot_val = f"{item.line_total:,.0f}" if item.line_total == item.line_total.to_integral() else f"{item.line_total:,.2f}"
+            update_cell_text(row.cells[5], line_tot_val, font_name=FONT_TIMES, size_pt=12.0, align=WD_ALIGN_PARAGRAPH.RIGHT)
+
+        # Populate the 4 Summary Rows
+        summary_start_idx = 1 + num_items
+        calc_values = [
+            ("UvKv", f"{summary.subtotal:,.0f}", False),
+            ("{(wVKv`v‡ii jf¨vsk (10%) + ms¯’vcb e¨q (2%) + AvqKi (5%)}", f"{summary.combined_addition_amount:,.0f}", False),
+            ("f¨vU (10%)", f"{summary.vat_amount:,.0f}", False),
+            ("‡gvU", f"{summary.grand_total:,.0f}", True),
+        ]
+
+        for i, (label, val_str, is_bold) in enumerate(calc_values):
+            r_idx = summary_start_idx + i
+            row = t0.rows[r_idx]
+            # Left cell (Cols 0-4 are merged in the sample)
+            update_cell_text(row.cells[0], label, font_name=FONT_SUTONNY, size_pt=12.0, bold=is_bold, align=WD_ALIGN_PARAGRAPH.RIGHT)
+            # Right cell (Col 5)
+            update_cell_text(row.cells[5], val_str, font_name=FONT_TIMES, size_pt=12.0, bold=is_bold, align=WD_ALIGN_PARAGRAPH.RIGHT)
+
+        # 3. Update Amount in Words Paragraph
+        for p in doc.paragraphs:
+            if "K_vq" in p.text or "কথায়" in p.text:
+                p.text = ""
+                r_lbl = p.add_run("K_vq: ")
+                format_run(r_lbl, font_name=FONT_SUTONNY, size_pt=12.0)
+                r_val = p.add_run(clean_xml_string(summary.amount_in_words))
+                format_run(r_val, font_name=FONT_NIKOSH, size_pt=12.0)
+                break
+
+        # Save to output path
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        doc.save(str(output_path))
+        return output_path
+
+    @classmethod
+    def _generate_from_scratch(
+        cls,
         request: ProcurementRequest,
         summary: EstimateSummary,
         output_path: Path,
         committee_members: Optional[List[CommitteeMember]] = None,
     ) -> Path:
-        """Create and populate the Legal-format estimate document."""
+        """Fallback generator creating the complete Legal estimate from scratch."""
         doc = docx.Document()
         section = doc.sections[0]
 
-        # 1. Page Setup: Legal paper (8.5" x 14") with verified sample margins
-        section.page_width = Pt(612)      # 12240 dxa = 8.5 inches
-        section.page_height = Pt(1008)    # 20160 dxa = 14.0 inches
-        section.top_margin = Pt(70.9)     # 1418 dxa (~0.98 in)
-        section.bottom_margin = Pt(56.7)  # 1134 dxa (~0.79 in)
-        section.left_margin = Pt(56.7)    # 1134 dxa (~0.79 in)
-        section.right_margin = Pt(42.5)   # 851 dxa (~0.59 in)
+        # Legal Page Geometry
+        section.page_width = Pt(612)      # 8.5 inches
+        section.page_height = Pt(1008)    # 14.0 inches
+        section.top_margin = Pt(70.9)
+        section.bottom_margin = Pt(56.7)
+        section.left_margin = Pt(56.7)
+        section.right_margin = Pt(42.5)
 
-        # 2. Subject Paragraph
-        subj_raw = request.subject or "KY©dzjx cvwb we`y¨r †K‡›`ªi hvwš¿K msiÿY wefvM-1 Gi `vßwiK Kv‡R e¨env‡ii Rb¨ ‡÷kbvwi gvjvgvj mieivn Kv‡Ri cÖv°jb|"
-        if not subj_raw.startswith("welq"):
-            subj_raw = f"welq: {subj_raw}"
-        subj_text = clean_xml_string(subj_raw)
+        subj_text = request.subject or "KY©dzjx cvwb we`y¨r †K‡›`ªi hvwš¿K msiÿY wefvM-1 Gi `vßwiK Kv‡R e¨env‡ii Rb¨ ‡÷kbvwi gvjvgvj mieivn Kv‡Ri cÖv°jb|"
+        if not subj_text.startswith("welq"):
+            subj_text = f"welq: {subj_text}"
 
         p_subj = doc.add_paragraph()
         p_subj.paragraph_format.space_before = Pt(0)
         p_subj.paragraph_format.space_after = Pt(6)
-        p_subj.paragraph_format.line_spacing = 1.15
-        run_subj = p_subj.add_run(subj_text)
-        format_run(run_subj, font_name=FONT_SUTONNY, size_pt=12.0, bold=False)
+        run_subj = p_subj.add_run(clean_xml_string(subj_text))
+        format_run(run_subj, font_name=FONT_SUTONNY, size_pt=14.0, bold=False)
 
-        # 3. Table 1: 6-Column Estimate Item Schedule
         col_widths = [777, 3469, 946, 1285, 1580, 1673]
         total_rows = 1 + len(summary.items) + 4
         table = doc.add_table(rows=total_rows, cols=6)
         table.alignment = WD_TABLE_ALIGNMENT.CENTER
         set_table_borders(table)
 
-        # Header Row
         headers = ["µt bs", "gvjvgv‡ji weeiY", "cwigvY", "GKK", "`i", "‡gvU UvKv"]
         for ci, title in enumerate(headers):
             cell = table.cell(0, ci)
             set_cell_width(cell, col_widths[ci])
             set_cell_margins(cell, top=60, bottom=60, left=60, right=60)
-            p = cell.paragraphs[0]
-            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            p.paragraph_format.space_after = Pt(0)
-            run = p.add_run(clean_xml_string(title))
-            format_run(run, font_name=FONT_SUTONNY, size_pt=12.0, bold=False)
+            update_cell_text(cell, title, font_name=FONT_SUTONNY, size_pt=12.0, align=WD_ALIGN_PARAGRAPH.CENTER)
 
-        # Item Rows
         for idx, item in enumerate(summary.items, start=1):
             row_cells = table.rows[idx].cells
-
-            # 1. SL No.
-            cell_sl = row_cells[0]
-            set_cell_width(cell_sl, col_widths[0])
-            p_sl = cell_sl.paragraphs[0]
-            p_sl.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            p_sl.paragraph_format.space_after = Pt(0)
-            run_sl = p_sl.add_run(str(item.serial_no))
-            format_run(run_sl, font_name=FONT_TIMES, size_pt=12.0)
-
-            # 2. Description
-            cell_desc = row_cells[1]
-            set_cell_width(cell_desc, col_widths[1])
-            p_desc = cell_desc.paragraphs[0]
-            p_desc.alignment = WD_ALIGN_PARAGRAPH.LEFT
-            p_desc.paragraph_format.space_after = Pt(0)
-            run_desc = p_desc.add_run(clean_xml_string(item.description))
-            format_run(run_desc, font_name=FONT_SUTONNY, size_pt=12.0)
-
-            # 3. Quantity
-            cell_qty = row_cells[2]
-            set_cell_width(cell_qty, col_widths[2])
-            p_qty = cell_qty.paragraphs[0]
-            p_qty.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            p_qty.paragraph_format.space_after = Pt(0)
             qty_num = int(item.quantity) if item.quantity == item.quantity.to_integral() else str(item.quantity)
             qty_str = english_to_bangla_digits(qty_num)
-            run_qty = p_qty.add_run(clean_xml_string(qty_str))
-            format_run(run_qty, font_name=FONT_NIKOSH, size_pt=12.0)
-
-            # 4. Unit
-            cell_unit = row_cells[3]
-            set_cell_width(cell_unit, col_widths[3])
-            p_unit = cell_unit.paragraphs[0]
-            p_unit.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            p_unit.paragraph_format.space_after = Pt(0)
-            run_unit = p_unit.add_run(clean_xml_string(item.unit))
-            format_run(run_unit, font_name=FONT_SUTONNY, size_pt=12.0)
-
-            # 5. Rate
-            cell_rate = row_cells[4]
-            set_cell_width(cell_rate, col_widths[4])
-            p_rate = cell_rate.paragraphs[0]
-            p_rate.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-            p_rate.paragraph_format.space_after = Pt(0)
             rate_val = f"{item.base_rate:,.0f}" if item.base_rate == item.base_rate.to_integral() else f"{item.base_rate:,.2f}"
-            run_rate = p_rate.add_run(rate_val)
-            format_run(run_rate, font_name=FONT_TIMES, size_pt=12.0)
-
-            # 6. Line Total
-            cell_tot = row_cells[5]
-            set_cell_width(cell_tot, col_widths[5])
-            p_tot = cell_tot.paragraphs[0]
-            p_tot.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-            p_tot.paragraph_format.space_after = Pt(0)
             line_tot_val = f"{item.line_total:,.0f}" if item.line_total == item.line_total.to_integral() else f"{item.line_total:,.2f}"
-            run_tot = p_tot.add_run(line_tot_val)
-            format_run(run_tot, font_name=FONT_TIMES, size_pt=12.0)
 
-            for c in row_cells:
+            update_cell_text(row_cells[0], str(item.serial_no), font_name=FONT_TIMES, size_pt=12.0, align=WD_ALIGN_PARAGRAPH.CENTER)
+            update_cell_text(row_cells[1], item.description, font_name=FONT_SUTONNY, size_pt=12.0, align=WD_ALIGN_PARAGRAPH.LEFT)
+            update_cell_text(row_cells[2], qty_str, font_name=FONT_NIKOSH, size_pt=12.0, align=WD_ALIGN_PARAGRAPH.CENTER)
+            update_cell_text(row_cells[3], item.unit, font_name=FONT_SUTONNY, size_pt=12.0, align=WD_ALIGN_PARAGRAPH.CENTER)
+            update_cell_text(row_cells[4], rate_val, font_name=FONT_TIMES, size_pt=12.0, align=WD_ALIGN_PARAGRAPH.RIGHT)
+            update_cell_text(row_cells[5], line_tot_val, font_name=FONT_TIMES, size_pt=12.0, align=WD_ALIGN_PARAGRAPH.RIGHT)
+
+            for ci, c in enumerate(row_cells):
+                set_cell_width(c, col_widths[ci])
                 set_cell_margins(c, top=40, bottom=40, left=50, right=50)
 
-        # 4 Summary Rows
+        start_summary_idx = 1 + len(summary.items)
         calc_rows_data = [
-            ("UvKv", f"{summary.subtotal:,.0f}"),
-            ("{(wVKv`v‡ii jf¨vsk (10%) + ms¯’vcb e¨q (2%) + AvqKi (5%)}", f"{summary.combined_addition_amount:,.0f}"),
-            ("f¨vU (10%)", f"{summary.vat_amount:,.0f}"),
-            ("‡gvU", f"{summary.grand_total:,.0f}"),
+            ("UvKv", f"{summary.subtotal:,.0f}", False),
+            ("{(wVKv`v‡ii jf¨vsk (10%) + ms¯’vcb e¨q (2%) + AvqKi (5%)}", f"{summary.combined_addition_amount:,.0f}", False),
+            ("f¨vU (10%)", f"{summary.vat_amount:,.0f}", False),
+            ("‡gvU", f"{summary.grand_total:,.0f}", True),
         ]
 
-        start_summary_idx = 1 + len(summary.items)
-        for i, (label, val) in enumerate(calc_rows_data):
+        for i, (label, val, is_bold) in enumerate(calc_rows_data):
             row_idx = start_summary_idx + i
             row = table.rows[row_idx]
             cell_left = row.cells[0]
             for col_idx in range(1, 5):
                 cell_left.merge(row.cells[col_idx])
             set_cell_margins(cell_left, top=50, bottom=50, left=80, right=80)
-            p_left = cell_left.paragraphs[0]
-            p_left.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-            p_left.paragraph_format.space_after = Pt(0)
-            run_l = p_left.add_run(clean_xml_string(label))
-            format_run(run_l, font_name=FONT_SUTONNY, size_pt=12.0, bold=(i == 3))
+            update_cell_text(cell_left, label, font_name=FONT_SUTONNY, size_pt=12.0, bold=is_bold, align=WD_ALIGN_PARAGRAPH.RIGHT)
 
             cell_right = row.cells[5]
             set_cell_width(cell_right, col_widths[5])
             set_cell_margins(cell_right, top=50, bottom=50, left=50, right=50)
-            p_right = cell_right.paragraphs[0]
-            p_right.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-            p_right.paragraph_format.space_after = Pt(0)
-            run_r = p_right.add_run(val)
-            format_run(run_r, font_name=FONT_TIMES, size_pt=12.0, bold=(i == 3))
+            update_cell_text(cell_right, val, font_name=FONT_TIMES, size_pt=12.0, bold=is_bold, align=WD_ALIGN_PARAGRAPH.RIGHT)
 
-        # 4. Amount in Words Paragraph
         p_words = doc.add_paragraph()
         p_words.paragraph_format.space_before = Pt(8)
         p_words.paragraph_format.space_after = Pt(12)
-        run_w_lbl = p_words.add_run("K_vq: ")
-        format_run(run_w_lbl, font_name=FONT_SUTONNY, size_pt=12.0, bold=False)
-        run_w_txt = p_words.add_run(clean_xml_string(summary.amount_in_words))
-        format_run(run_w_txt, font_name=FONT_NIKOSH, size_pt=12.0, bold=False)
+        r_w_lbl = p_words.add_run("K_vq: ")
+        format_run(r_w_lbl, font_name=FONT_SUTONNY, size_pt=12.0)
+        r_w_txt = p_words.add_run(clean_xml_string(summary.amount_in_words))
+        format_run(r_w_txt, font_name=FONT_NIKOSH, size_pt=12.0)
 
-        # 5. Table 2: Committee Table
+        # Tables 1 & 2 (Committee & Approval)
         t2 = doc.add_table(rows=2, cols=4)
         t2.alignment = WD_TABLE_ALIGNMENT.CENTER
         set_table_borders(t2)
         t2_widths = [3005, 2381, 2614, 2615]
-
-        # Row 1: Merged Committee Title
-        t2_r1_cell = t2.cell(0, 0)
+        t2_r1 = t2.cell(0, 0)
         for ci in range(1, 4):
-            t2_r1_cell.merge(t2.cell(0, ci))
-        p_t2_title = t2_r1_cell.paragraphs[0]
-        p_t2_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p_t2_title.paragraph_format.space_after = Pt(0)
-        run_c_title = p_t2_title.add_run("বিনির্দেশ ও প্রাক্কলন কমিটি")
-        format_run(run_c_title, font_name=FONT_NIKOSH, size_pt=12.0, bold=True)
+            t2_r1.merge(t2.cell(0, ci))
+        update_cell_text(t2_r1, "বিনির্দেশ ও প্রাক্কলন কমিটি", font_name=FONT_NIKOSH, size_pt=12.0, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER)
 
         default_members = [
             "(†gvnv¤§` GiwKqv‡ig †PŠayix Bgb)\nAvBwW bs- 1-02704\nmnKvix cÖ‡KŠkjx\nhvwš¿K msiÿY wefvM-1\nKcvwe‡K, weD‡ev, KvßvB",
@@ -287,42 +358,28 @@ class StationeryEstimateGenerator:
             "(গাজী মোঃ এনায়েত উল্লাহ)\nAvBwW bs- ৩৩-০৩৩১\nmnKvix cwiPvjK (wnmve)\nAvwn`, weD‡ev, KvßvB",
             "(‡gvt Kqmyj evix)\nAvBwW bs- 1-01948\nwbe©vnx cÖ‡KŠkjx\nhvwš¿K msiÿY wefvM-1\nKcvwe‡K, weD‡ev, KvßvB",
         ]
-
         for ci in range(4):
             c = t2.cell(1, ci)
             set_cell_width(c, t2_widths[ci])
             set_cell_margins(c, top=200, bottom=80, left=50, right=50)
-            p = c.paragraphs[0]
-            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            p.paragraph_format.space_after = Pt(0)
-            run = p.add_run(clean_xml_string(default_members[ci]))
-            format_run(run, font_name=FONT_SUTONNY, size_pt=11.0)
+            update_cell_text(c, default_members[ci], font_name=FONT_SUTONNY, size_pt=11.0, align=WD_ALIGN_PARAGRAPH.CENTER)
 
-        p_space = doc.add_paragraph()
-        p_space.paragraph_format.space_before = Pt(4)
-        p_space.paragraph_format.space_after = Pt(4)
+        doc.add_paragraph()
 
-        # 6. Table 3: Proposal, Certification & Approval Table
         t3 = doc.add_table(rows=1, cols=3)
         t3.alignment = WD_TABLE_ALIGNMENT.CENTER
         set_table_borders(t3)
         t3_widths = [3359, 3391, 3387]
-
         t3_texts = [
             "cÖ¯Ívebv I cÖwµqvKvix\n\n(†gvnv¤§` GiwKqv‡ig †PŠayix Bgb)\nAvBwW bs- 1-02704\nmnKvix cÖ‡KŠkjx\nhvwš¿K msiÿY wefvM-1\nKcvwe‡K, weD‡ev, KvßvB",
             "cÖZ¨qbKvix\n\n(‡gvt Kqmyj evix)\nAvBwW bs- 1-01948\nwbe©vnx cÖ‡KŠkjx\nhvwš¿K msiÿY wefvM-1\nKcvwe‡K, weD‡ev, KvßvB",
             "Aby‡gv`bKvix\n\n(gvngy` nvmvb)\nAvBwW bs- 01-1421\ne¨e¯’vcK\nKcvwe‡K, weD‡ev, KvßvB",
         ]
-
         for ci in range(3):
             c = t3.cell(0, ci)
             set_cell_width(c, t3_widths[ci])
             set_cell_margins(c, top=100, bottom=80, left=60, right=60)
-            p = c.paragraphs[0]
-            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            p.paragraph_format.space_after = Pt(0)
-            run = p.add_run(clean_xml_string(t3_texts[ci]))
-            format_run(run, font_name=FONT_SUTONNY, size_pt=11.0)
+            update_cell_text(c, t3_texts[ci], font_name=FONT_SUTONNY, size_pt=11.0, align=WD_ALIGN_PARAGRAPH.CENTER)
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
         doc.save(str(output_path))
@@ -341,8 +398,9 @@ class StationeryQuotationGenerator:
         "supplier_3": "c‡ÿ\n‡gmvm© jybv †÷kbvix",
     }
 
-    @staticmethod
+    @classmethod
     def generate(
+        cls,
         quotation: SupplierQuotation,
         request: ProcurementRequest,
         template_path: Path,
@@ -416,7 +474,7 @@ class StationeryQuotationGenerator:
         r_subj = p_subj.add_run(clean_xml_string(subj))
         format_run(r_subj, font_name=FONT_SUTONNY, size_pt=12.0)
 
-        # 4. Table 1: 5-Column Quotation Schedule
+        # 4. Table: 5-Column Quotation Schedule
         col_widths = [806, 4549, 900, 1170, 1333]
         total_rows = 1 + len(quotation.items) + 1
         table = doc.add_table(rows=total_rows, cols=5)
@@ -429,87 +487,48 @@ class StationeryQuotationGenerator:
             cell = table.cell(0, ci)
             set_cell_width(cell, col_widths[ci])
             set_cell_margins(cell, top=50, bottom=50, left=50, right=50)
-            p = cell.paragraphs[0]
-            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            p.paragraph_format.space_after = Pt(0)
-            run = p.add_run(clean_xml_string(title))
-            format_run(run, font_name=FONT_SUTONNY, size_pt=12.0)
+            update_cell_text(cell, title, font_name=FONT_SUTONNY, size_pt=12.0, align=WD_ALIGN_PARAGRAPH.CENTER)
 
         # Item Rows
         for idx, item in enumerate(quotation.items, start=1):
             row_cells = table.rows[idx].cells
 
             # 1. Serial No.
-            cell_sl = row_cells[0]
-            set_cell_width(cell_sl, col_widths[0])
-            p_sl = cell_sl.paragraphs[0]
-            p_sl.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            p_sl.paragraph_format.space_after = Pt(0)
-            r_sl = p_sl.add_run(str(item.serial_no))
-            format_run(r_sl, font_name=FONT_TIMES, size_pt=12.0)
+            update_cell_text(row_cells[0], str(item.serial_no), font_name=FONT_TIMES, size_pt=12.0, align=WD_ALIGN_PARAGRAPH.CENTER)
 
             # 2. Description
-            cell_desc = row_cells[1]
-            set_cell_width(cell_desc, col_widths[1])
-            p_desc = cell_desc.paragraphs[0]
-            p_desc.alignment = WD_ALIGN_PARAGRAPH.LEFT
-            p_desc.paragraph_format.space_after = Pt(0)
-            r_desc = p_desc.add_run(clean_xml_string(item.description))
-            format_run(r_desc, font_name=FONT_SUTONNY, size_pt=12.0)
+            update_cell_text(row_cells[1], item.description, font_name=FONT_SUTONNY, size_pt=12.0, align=WD_ALIGN_PARAGRAPH.LEFT)
 
-            # 3. Quantity: Constant '১'
-            cell_qty = row_cells[2]
-            set_cell_width(cell_qty, col_widths[2])
-            p_qty = cell_qty.paragraphs[0]
-            p_qty.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            p_qty.paragraph_format.space_after = Pt(0)
-            r_qty = p_qty.add_run("১")
-            format_run(r_qty, font_name=FONT_NIKOSH, size_pt=12.0)
+            # 3. Quantity: Constant '১' for quotation unit schedule
+            update_cell_text(row_cells[2], "১", font_name=FONT_NIKOSH, size_pt=12.0, align=WD_ALIGN_PARAGRAPH.CENTER)
 
             # 4. Unit
-            cell_unit = row_cells[3]
-            set_cell_width(cell_unit, col_widths[3])
-            p_unit = cell_unit.paragraphs[0]
-            p_unit.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            p_unit.paragraph_format.space_after = Pt(0)
-            r_unit = p_unit.add_run(clean_xml_string(item.unit))
-            format_run(r_unit, font_name=FONT_SUTONNY, size_pt=12.0)
+            update_cell_text(row_cells[3], item.unit, font_name=FONT_SUTONNY, size_pt=12.0, align=WD_ALIGN_PARAGRAPH.CENTER)
 
             # 5. Supplier Rate
-            cell_rate = row_cells[4]
-            set_cell_width(cell_rate, col_widths[4])
-            p_rate = cell_rate.paragraphs[0]
-            p_rate.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-            p_rate.paragraph_format.space_after = Pt(0)
             rate_str = f"{item.supplier_rate:,.0f}" if item.supplier_rate == item.supplier_rate.to_integral() else f"{item.supplier_rate:,.2f}"
-            r_rate = p_rate.add_run(rate_str)
-            format_run(r_rate, font_name=FONT_TIMES, size_pt=12.0)
+            update_cell_text(row_cells[4], rate_str, font_name=FONT_TIMES, size_pt=12.0, align=WD_ALIGN_PARAGRAPH.RIGHT)
 
-            for c in row_cells:
+            for ci, c in enumerate(row_cells):
+                set_cell_width(c, col_widths[ci])
                 set_cell_margins(c, top=40, bottom=40, left=50, right=50)
 
-        # Total Row
+        # Total Row: Merged cols 0-3 with '‡gvU', Col 4 with schedule rate sum
         total_row_idx = 1 + len(quotation.items)
         tot_row = table.rows[total_row_idx]
         cell_tot_left = tot_row.cells[0]
         for ci in range(1, 4):
             cell_tot_left.merge(tot_row.cells[ci])
         set_cell_margins(cell_tot_left, top=50, bottom=50, left=60, right=60)
-        p_t_left = cell_tot_left.paragraphs[0]
-        p_t_left.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-        p_t_left.paragraph_format.space_after = Pt(0)
-        r_t_lbl = p_t_left.add_run("‡gvU")
-        format_run(r_t_lbl, font_name=FONT_SUTONNY, size_pt=12.0, bold=True)
+        update_cell_text(cell_tot_left, "‡gvU", font_name=FONT_SUTONNY, size_pt=12.0, bold=True, align=WD_ALIGN_PARAGRAPH.RIGHT)
 
         cell_tot_right = tot_row.cells[4]
         set_cell_width(cell_tot_right, col_widths[4])
         set_cell_margins(cell_tot_right, top=50, bottom=50, left=50, right=50)
-        p_t_right = cell_tot_right.paragraphs[0]
-        p_t_right.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-        p_t_right.paragraph_format.space_after = Pt(0)
-        tot_val = f"{quotation.total_amount:,.0f}" if quotation.total_amount == quotation.total_amount.to_integral() else f"{quotation.total_amount:,.2f}"
-        r_t_val = p_t_right.add_run(tot_val)
-        format_run(r_t_val, font_name=FONT_TIMES, size_pt=12.0, bold=True)
+
+        display_total = quotation.schedule_total if quotation.schedule_total > Decimal("0") else quotation.total_amount
+        tot_val = f"{display_total:,.0f}" if display_total == display_total.to_integral() else f"{display_total:,.2f}"
+        update_cell_text(cell_tot_right, tot_val, font_name=FONT_TIMES, size_pt=12.0, bold=True, align=WD_ALIGN_PARAGRAPH.RIGHT)
 
         # 5. Amount in Words
         p_words = doc.add_paragraph()
@@ -517,7 +536,8 @@ class StationeryQuotationGenerator:
         p_words.paragraph_format.space_after = Pt(4)
         r_w_lbl = p_words.add_run("কথায়: ")
         format_run(r_w_lbl, font_name=FONT_NIKOSH, size_pt=12.0)
-        r_w_val = p_words.add_run(clean_xml_string(quotation.amount_in_words))
+        display_words = amount_to_bangla_words(display_total)
+        r_w_val = p_words.add_run(clean_xml_string(display_words))
         format_run(r_w_val, font_name=FONT_NIKOSH, size_pt=12.0)
 
         # 6. Standard Disclaimer Statement
@@ -534,15 +554,8 @@ class StationeryQuotationGenerator:
         sign_cell = sign_table.cell(0, 0)
         set_cell_width(sign_cell, 3200)
         set_cell_margins(sign_cell, top=80, bottom=80, left=80, right=80)
-        p_sign = sign_cell.paragraphs[0]
-        p_sign.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p_sign.paragraph_format.space_after = Pt(0)
-
-        sign_text = StationeryQuotationGenerator.SUPPLIER_SIGNATURES.get(
-            quotation.supplier_id, f"c‡ÿ\n{quotation.supplier_name}"
-        )
-        r_sign = p_sign.add_run(clean_xml_string(sign_text))
-        format_run(r_sign, font_name=FONT_SUTONNY, size_pt=12.0)
+        sign_text = cls.SUPPLIER_SIGNATURES.get(quotation.supplier_id, f"c‡ÿ\n{quotation.supplier_name}")
+        update_cell_text(sign_cell, sign_text, font_name=FONT_SUTONNY, size_pt=12.0, align=WD_ALIGN_PARAGRAPH.CENTER)
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
         doc.save(str(output_path))

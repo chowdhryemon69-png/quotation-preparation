@@ -23,3 +23,6 @@ output/*
 # Operating System files
 Thumbs.db
 .DS_Store
+
+# Scratch and temporary scripts
+scratch/

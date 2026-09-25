@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "date": "2026-09-24",
+  "title": "Official Cost Estimate for \"Procurement of Paints, Thinner, Red Oxide Primer, etc. for MMD1.\"",
+  "procurement_type": "Stores",
+  "procurement_subtype": "General",
+  "items": [
+    {
+      "serial_no": 1,
+      "description": "Enamel Paint",
+      "specification": "Color: White Pack Size: 3.64 ltr",
+      "unit": "Litre",
+      "quantity": "36.4",
+      "unit_rate": "540"
+    },
+    {
+      "serial_no": 2,
+      "description": "Enamel Paint",
+      "specification": "Color: Red Pack Size: 3.64 ltr",
+      "unit": "Litre",
+      "quantity": "18.2",
+      "unit_rate": "540"
+    },
+    {
+      "serial_no": 3,
+      "description": "Enamel Paint",
+      "specification": "Color: Black; Pack Size: 3.64 ltr",
+      "unit": "Litre",
+      "quantity": "36.4",
+      "unit_rate": "540"
+    },
+    {
+      "serial_no": 4,
+      "description": "Enamel Paint",
+      "specification": "Color: Blue Pack Size: 3.64 ltr",
+      "unit": "Litre",
+      "quantity": "25.48",
+      "unit_rate": "540"
+    },
+    {
+      "serial_no": 5,
+      "description": "Enamel Paint",
+      "specification": "Color: Deep Orange Pack Size: 3.64 ltr",
+      "unit": "Litre",
+      "quantity": "36.4",
+      "unit_rate": "540"
+    },
+    {
+      "serial_no": 6,
+      "description": "Enamel Paint",
+      "specification": "Color: Waterfall Pack Size: 3.64 ltr",
+      "unit": "Litre",
+      "quantity": "18.2",
+      "unit_rate": "540"
+    },
+    {
+      "serial_no": 7,
+      "description": "Enamel Paint",
+      "specification": "Color: Light Blue Pack Size: 3.64 ltr",
+      "unit": "Litre",
+      "quantity": "36.4",
+      "unit_rate": "540"
+    },
+    {
+      "serial_no": 8,
+      "description": "Enamel Paint",
+      "specification": "Color: Smoke Grey Pack Size: 3.64 ltr",
+      "unit": "Litre",
+      "quantity": "36.4",
+      "unit_rate": "540"
+    },
+    {
+      "serial_no": 9,
+      "description": "Enamel Paint",
+      "specification": "Color: Golden Yellow Pack Size: 3.64 ltr",
+      "unit": "Litre",
+      "quantity": "18.2",
+      "unit_rate": "540"
+    },
+    {
+      "serial_no": 10,
+      "description": "Red Oxide Primer",
+      "specification": "Solvent-based alkyd with red iron oxide pigment Pack Size: 3.64 ltr",
+      "unit": "Litre",
+      "quantity": "109.2",
+      "unit_rate": "400"
+    },
+    {
+      "serial_no": 11,
+      "description": "Water Sealer",
+      "specification": "Siliconate/silicone-based water repellent Pack Size: 3.64 ltr",
+      "unit": "Litre",
+      "quantity": "14.56",
+      "unit_rate": "298"
+    },
+    {
+      "serial_no": 12,
+      "description": "Dampshield",
+      "specification": "PU-modified elastomeric liquid-applied waterproofing membrane Pack Size: 3.64 ltr",
+      "unit": "Litre",
+      "quantity": "7.28",
+      "unit_rate": "445"
+    },
+    {
+      "serial_no": 13,
+      "description": "Dampguard Primer",
+      "specification": "Acrylic penetrative polymer primer with pore-blocking additives Pack Size: 3.64 ltr",
+      "unit": "Litre",
+      "quantity": "7.28",
+      "unit_rate": "650"
+    },
+    {
+      "serial_no": 14,
+      "description": "Dampguard Supreme",
+      "specification": "High-performance, heavy-duty elastomeric damp-proof coating Pack Size: 3.64 ltr",
+      "unit": "Litre",
+      "quantity": "7.28",
+      "unit_rate": "1015"
+    }
+  ],
+  "metadata": {}
+}

@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "date": "2026-09-24",
+  "title": "Official Cost Estimate for “Procurement of Oxygen and Acetylene Gas with Cylinder and Necessary Accessories”",
+  "procurement_type": "Stores",
+  "procurement_subtype": "General",
+  "items": [
+    {
+      "serial_no": 1,
+      "description": "Compressed Oxygen with Cylinder",
+      "specification": "Purity – Standard Purity \nGas Content – 9.8 m3/cylinder, \nISO Standard Cylinder",
+      "unit": "Pcs",
+      "quantity": "2",
+      "unit_rate": "25000"
+    },
+    {
+      "serial_no": 2,
+      "description": "Dissolve Acetylene with Cylinder",
+      "specification": "Dissolve Acetylene \nPurity – Standard Purity \nGas Content – 4 kg/cylinder \nISO Standard Cylinder",
+      "unit": "Pcs",
+      "quantity": "2",
+      "unit_rate": "28000"
+    },
+    {
+      "serial_no": 3,
+      "description": "Dissolve Acetylene with Cylinder",
+      "specification": "Compressed Oxygen \nPurity – Standard Purity \nGas Content – 9.8 m3/cylinder,",
+      "unit": "Kg",
+      "quantity": "19.6",
+      "unit_rate": "46"
+    },
+    {
+      "serial_no": 4,
+      "description": "Dissolve Acetylene refill",
+      "specification": "Dissolve Acetylene \nPurity – Standard Purity \nGas Content – 4 kg/cylinder",
+      "unit": "Kg",
+      "quantity": "8",
+      "unit_rate": "1500"
+    },
+    {
+      "serial_no": 5,
+      "description": "High Pressure Washer",
+      "specification": "Heavy-duty, adjustable spray pattern, suitable for high-pressure water cleaning.\nHigh-Pressure Hose: 1 Pcs × 5 m, super-flexible, high-pressure rated hose.\nWater Inlet Screw/Connector: 1 Pcs, compatible with spray gun and hose.\nSoap Bottle: 1 Pcs, soap dispensing bottle.\nVoltage: 220-240V~50/60Hz\nInput power: 2000W\nMax Pressure: 160Bar (2320PSI)\nFlow rate: 6.0L/min",
+      "unit": "Set",
+      "quantity": "1",
+      "unit_rate": "14400"
+    }
+  ],
+  "metadata": {}
+}
