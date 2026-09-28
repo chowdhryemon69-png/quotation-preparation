@@ -123,6 +123,7 @@ class TestEgpCsvGenerator(unittest.TestCase):
                 self.assertEqual(row[0], str(item.serial_no))
                 self.assertEqual(row[1], item.description.strip())
                 self.assertEqual(row[2], (item.specification or "").strip())
+                self.assertEqual(row[3], "Visual")
 
         # Inspect Price Schedule CSV
         with open(price_file, mode="r", encoding="utf-8-sig") as f:
@@ -133,11 +134,18 @@ class TestEgpCsvGenerator(unittest.TestCase):
             for idx, item in enumerate(self.items):
                 row = reader[idx + 1]
                 self.assertEqual(row[0], str(item.serial_no))
-                self.assertEqual(row[1], item.description.strip())
+                expected_desc = (
+                    f"{item.description.strip()}({item.specification.strip()})"
+                    if item.specification and item.specification.strip()
+                    else item.description.strip()
+                )
+                self.assertEqual(row[1], expected_desc)
                 self.assertEqual(row[2], item.unit.strip())
                 # Format check
                 self.assertNotIn("BDT", row[3])
                 self.assertNotIn(",", row[3])
+                self.assertEqual(row[4], "PM Ware House, KHS, BPDB, Kaptai")
+                self.assertEqual(row[5], "25")
 
     def test_forbidden_pricing_elements_in_stores_csv(self):
         """Verify strict absence of rates, totals, VAT, AIT, profit, overhead, quotation pricing."""

@@ -19,9 +19,16 @@ from typing import List, Dict, Any, Optional, Tuple
 
 import os
 import src.core.draft_storage as draft_storage
-from src.core.models import ProcurementItem, ProcurementRecord, EstimateSummary, EstimatePersonnel
+from src.core.models import (
+    ProcurementItem,
+    ProcurementRecord,
+    EstimateSummary,
+    EstimatePersonnel,
+    BazarCommitteePersonnel,
+)
 from src.core.personnel_manager import (
     get_personnel_names,
+    get_bazar_personnel_names_bn,
     get_personnel_by_name,
     get_default_estimate_personnel,
 )
@@ -295,11 +302,12 @@ class ProcurementEntryWindow:
         )
         self.lbl_in_words.pack(side=tk.LEFT, fill=tk.X, expand=True)
 
-        # 4. Estimate Personnel & Committee Selection
-        pers_frame = ttk.LabelFrame(self.root, text=" 4. Estimate Personnel & Committee Selection ", padding=6)
+        # 4. Estimate & Bazar Committee Personnel Selection
+        pers_frame = ttk.LabelFrame(self.root, text=" 4. Personnel & Committee Selection (Estimate & Bazar Order) ", padding=6)
         pers_frame.pack(fill=tk.X, padx=12, pady=(2, 4))
 
         pers_names = get_personnel_names()
+        bazar_names = get_bazar_personnel_names_bn()
 
         self.var_pers_sec = tk.StringVar(value="Md. Arkiarem Chowdhury Emon")
         self.var_pers_m1 = tk.StringVar(value="Tareque Ahmed")
@@ -308,6 +316,12 @@ class ProcurementEntryWindow:
         self.var_pers_proposed = tk.StringVar(value="Md. Arkiarem Chowdhury Emon")
         self.var_pers_certified = tk.StringVar(value="Md. Koysul Bari")
         self.var_pers_approved = tk.StringVar(value="Mahmud Hasan")
+
+        # Bazar Committee members (Bangla selection list)
+        self.var_bazar_convener = tk.StringVar(value="জনাব মোঃ কায়সুল বারী")
+        self.var_bazar_m1 = tk.StringVar(value="জনাব মোঃ রেজাউল করিম")
+        self.var_bazar_m2 = tk.StringVar(value="জনাব মোঃ কামরুল হাসান")
+        self.var_bazar_sec = tk.StringVar(value="জনাব মোঃ আরকিয়ারেম চৌধুরী ইমন")
 
         # Row 0: Estimate Committee (4 positions)
         ttk.Label(pers_frame, text="Member Sec.:", font=("Segoe UI", 9, "bold")).grid(row=0, column=0, sticky=tk.W, padx=(4, 2), pady=2)
@@ -338,6 +352,26 @@ class ProcurementEntryWindow:
         ttk.Label(pers_frame, text="Approved by:", font=("Segoe UI", 9)).grid(row=1, column=4, sticky=tk.W, padx=(4, 2), pady=2)
         self.cmb_pers_appr = ttk.Combobox(pers_frame, textvariable=self.var_pers_approved, values=pers_names, state="readonly", width=20)
         self.cmb_pers_appr.grid(row=1, column=5, sticky=tk.W, padx=(2, 8), pady=2)
+
+        # Row 2: Separator for Bazar Committee
+        ttk.Separator(pers_frame, orient=tk.HORIZONTAL).grid(row=2, column=0, columnspan=8, sticky="ew", pady=(4, 3))
+
+        # Row 3: Bazar Committee (4 positions with Bangla names)
+        ttk.Label(pers_frame, text="Bazar Convener:", font=("Segoe UI", 9, "bold")).grid(row=3, column=0, sticky=tk.W, padx=(4, 2), pady=2)
+        self.cmb_bazar_convener = ttk.Combobox(pers_frame, textvariable=self.var_bazar_convener, values=bazar_names, state="readonly", width=22)
+        self.cmb_bazar_convener.grid(row=3, column=1, sticky=tk.W, padx=(2, 8), pady=2)
+
+        ttk.Label(pers_frame, text="Bazar Member 1:", font=("Segoe UI", 9, "bold")).grid(row=3, column=2, sticky=tk.W, padx=(4, 2), pady=2)
+        self.cmb_bazar_m1 = ttk.Combobox(pers_frame, textvariable=self.var_bazar_m1, values=bazar_names, state="readonly", width=20)
+        self.cmb_bazar_m1.grid(row=3, column=3, sticky=tk.W, padx=(2, 8), pady=2)
+
+        ttk.Label(pers_frame, text="Bazar Member 2:", font=("Segoe UI", 9, "bold")).grid(row=3, column=4, sticky=tk.W, padx=(4, 2), pady=2)
+        self.cmb_bazar_m2 = ttk.Combobox(pers_frame, textvariable=self.var_bazar_m2, values=bazar_names, state="readonly", width=20)
+        self.cmb_bazar_m2.grid(row=3, column=5, sticky=tk.W, padx=(2, 8), pady=2)
+
+        ttk.Label(pers_frame, text="Bazar Member Sec:", font=("Segoe UI", 9, "bold")).grid(row=3, column=6, sticky=tk.W, padx=(4, 2), pady=2)
+        self.cmb_bazar_sec = ttk.Combobox(pers_frame, textvariable=self.var_bazar_sec, values=bazar_names, state="readonly", width=20)
+        self.cmb_bazar_sec.grid(row=3, column=7, sticky=tk.W, padx=(2, 4), pady=2)
 
         # 5. Document Generation (DOCX)
         gen_frame = ttk.LabelFrame(self.root, text=" 5. Document Generation (DOCX) ", padding=8)
@@ -533,6 +567,7 @@ class ProcurementEntryWindow:
             procurement_subtype=self.var_subtype.get().strip() or "General",
             items=items,
             estimate_personnel=self.build_estimate_personnel(),
+            bazar_committee_personnel=self.build_bazar_committee_personnel(),
         )
 
         try:
@@ -612,6 +647,17 @@ class ProcurementEntryWindow:
             if ep.approved_by and ep.approved_by.name_en:
                 self.var_pers_approved.set(ep.approved_by.name_en)
 
+        if record.bazar_committee_personnel:
+            bp = record.bazar_committee_personnel
+            if bp.president:
+                self.var_bazar_convener.set(bp.president.name_bn or bp.president.name_en)
+            if bp.member_1:
+                self.var_bazar_m1.set(bp.member_1.name_bn or bp.member_1.name_en)
+            if bp.member_2:
+                self.var_bazar_m2.set(bp.member_2.name_bn or bp.member_2.name_en)
+            if bp.member_secretary:
+                self.var_bazar_sec.set(bp.member_secretary.name_bn or bp.member_secretary.name_en)
+
         self.recalculate()
         filename = Path(file_path).name
         self.var_status.set(f"Draft loaded successfully: {filename} ({len(record.items)} items).")
@@ -657,6 +703,12 @@ class ProcurementEntryWindow:
         self.var_pers_proposed.set("Md. Arkiarem Chowdhury Emon")
         self.var_pers_certified.set("Md. Koysul Bari")
         self.var_pers_approved.set("Mahmud Hasan")
+
+        # Reset Bazar Committee members (Bangla names)
+        self.var_bazar_convener.set("জনাব মোঃ কায়সুল বারী")
+        self.var_bazar_m1.set("জনাব মোঃ রেজাউল করিম")
+        self.var_bazar_m2.set("জনাব মোঃ কামরুল হাসান")
+        self.var_bazar_sec.set("জনাব মোঃ আরকিয়ারেম চৌধুরী ইমন")
 
         for r in self.row_widgets:
             r["frame"].destroy()
@@ -894,6 +946,21 @@ class ProcurementEntryWindow:
             members=[p for p in (sec, m1, m2, chair, appr) if p is not None],
         )
 
+    def build_bazar_committee_personnel(self) -> BazarCommitteePersonnel:
+        """Construct BazarCommitteePersonnel from UI dropdown selections (Bangla or English)."""
+        convener = get_personnel_by_name(self.var_bazar_convener.get())
+        m1 = get_personnel_by_name(self.var_bazar_m1.get())
+        m2 = get_personnel_by_name(self.var_bazar_m2.get())
+        sec = get_personnel_by_name(self.var_bazar_sec.get())
+        return BazarCommitteePersonnel(
+            president=convener,
+            member_1=m1,
+            member_2=m2,
+            member_secretary=sec,
+            ordering_authority=convener,
+            members=[p for p in (convener, m1, m2, sec) if p is not None],
+        )
+
     def build_procurement_record(self) -> Tuple[Optional[ProcurementRecord], List[str]]:
         """
         Validate and construct a strongly-typed ProcurementRecord from form inputs.
@@ -937,6 +1004,7 @@ class ProcurementEntryWindow:
             procurement_subtype=self.var_subtype.get().strip(),
             items=items,
             estimate_personnel=self.build_estimate_personnel(),
+            bazar_committee_personnel=self.build_bazar_committee_personnel(),
         )
 
         is_valid, errors = validate_procurement_record(record)

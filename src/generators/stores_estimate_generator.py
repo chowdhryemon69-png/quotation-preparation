@@ -22,7 +22,7 @@ import copy
 import re
 from pathlib import Path
 from decimal import Decimal
-from typing import Optional, Any
+from typing import Optional, Any, Dict
 
 import docx
 from docx.shared import Pt
@@ -136,6 +136,74 @@ def set_cell_multiline_text(
         format_run(r, font_name=font_name, size_pt=size_pt, bold=bold)
 
 
+# Member specifications strictly following samples/estimate/committee member.docx
+ESTIMATE_MEMBER_SPECS: Dict[str, Dict[str, Any]] = {
+    "Md. Koysul Bari": {
+        "employee_id": "1-01948",
+        "designation": "Executive Engineer",
+        "department": "MMD-1",
+        "table1_desig_dept": "Executive Engineer\nMMD-1",
+        "office": "KHS, BPDB, Kaptai",
+    },
+    "Md. Rezaul Karim": {
+        "employee_id": "1-02579",
+        "designation": "Assistant Engineer",
+        "department": "EMD-2",
+        "table1_desig_dept": "Assistant Engineer\n   EMD-2",
+        "office": "KHS, BPDB, Kaptai",
+    },
+    "Md. Kamrul Hasan": {
+        "employee_id": "1-02678",
+        "designation": "Assistant Engineer",
+        "department": "EMD-1",
+        "table1_desig_dept": "Assistant Engineer\n   EMD-1",
+        "office": "KHS, BPDB, Kaptai",
+    },
+    "Md. Arkiarem Chowdhury Emon": {
+        "employee_id": "1-02704",
+        "designation": "Assistant Engineer",
+        "department": "MMD-1",
+        "table1_desig_dept": "Assistant Engineer\n   MMD-1",
+        "office": "KHS, BPDB, Kaptai",
+    },
+    "Tareque Ahmed": {
+        "employee_id": "1-02654",
+        "designation": "Assistant Engineer",
+        "department": "MMD-2",
+        "table1_desig_dept": "Assistant Engineer\n   MMD-2",
+        "office": "KHS, BPDB, Kaptai",
+    },
+    "Abhijit Chandra Paul": {
+        "employee_id": "01-02283",
+        "designation": "Sub-Divisional Engineer",
+        "department": "EMD-2",
+        "table1_desig_dept": "Sub-Divisional Engineer\n   EMD-2",
+        "office": "KHS, BPDB, Kaptai",
+    },
+    "Gazi Md. Enayet Ullah": {
+        "employee_id": "33-0331",
+        "designation": "Assistant Director",
+        "department": "Regional Accounts Office",
+        "table1_desig_dept": "Assistant Director\nRegional Accounts Office",
+        "office": "BPDB, Kaptai",
+    },
+    "Mohammed Ahsan Habib Chowdhury": {
+        "employee_id": "01-02451",
+        "designation": "Assistant Engineer",
+        "department": "EMD-1",
+        "table1_desig_dept": "Assistant Engineer\n   EMD-1",
+        "office": "KHS, BPDB, Kaptai",
+    },
+    "Mahmud Hasan": {
+        "employee_id": "01-1421",
+        "designation": "Manager (SE)",
+        "department": "KHS",
+        "table1_desig_dept": "Manager (SE)",
+        "office": "KHS, BPDB, Kaptai",
+    },
+}
+
+
 class StoresEstimateGenerator:
     """
     Generates official Stores Procurement Estimate DOCX.
@@ -169,11 +237,18 @@ class StoresEstimateGenerator:
     @classmethod
     def _update_cell_personnel(cls, cell, member: Optional[PersonnelMember]):
         """
-        Update person's name (and optionally employee ID) in a committee/approval cell,
-        strictly preserving all static labels, committee roles, designations, and spacing.
+        Update person's name, BPDB ID, and designation in a committee/approval cell,
+        strictly following the names and designations from samples/estimate/committee member.docx,
+        while strictly preserving all static labels, committee roles, and layout formats.
         """
         if not member or not member.name_en:
             return
+
+        spec = ESTIMATE_MEMBER_SPECS.get(member.name_en.strip())
+        emp_id = (spec["employee_id"] if spec else member.employee_id) or ""
+        desig_table1 = spec["table1_desig_dept"] if spec else (f"{member.designation_en}\n   {member.department}".strip() if member.department else member.designation_en)
+        desig_single = spec["designation"] if spec else member.designation_en
+        office_txt = (spec["office"] if spec else member.office) or "KHS, BPDB, Kaptai"
 
         # 1. Update Name paragraph: paragraph enclosed in parentheses e.g. '(Name)'
         for p in cell.paragraphs:
@@ -186,14 +261,43 @@ class StoresEstimateGenerator:
                 break
 
         # 2. Update BPDB ID paragraph if member has an employee ID
-        if member.employee_id:
-            for p in cell.paragraphs:
-                if "BPDB ID:" in p.text:
+        id_idx = -1
+        for idx, p in enumerate(cell.paragraphs):
+            if "BPDB ID:" in p.text:
+                id_idx = idx
+                if emp_id:
                     p.text = ""
-                    r = p.add_run(clean_xml_string(f"BPDB ID: {member.employee_id.strip()}"))
+                    r = p.add_run(clean_xml_string(f"BPDB ID: {emp_id.strip()}"))
                     format_run(r, font_name="Times New Roman", size_pt=10.0, bold=False)
                     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-                    break
+                break
+
+        # 3. Update Designation (& Department in Table 1) following BPDB ID
+        if id_idx != -1 and id_idx + 1 < len(cell.paragraphs):
+            desig_p = cell.paragraphs[id_idx + 1]
+            txt = desig_p.text.strip()
+            # Do not overwrite role '& Member' or office lines
+            if not txt.startswith("&") and not txt.startswith("Standing Committee") and "Kaptai" not in txt:
+                if "\n" in desig_p.text or "\n" in desig_table1:
+                    new_text = desig_table1
+                else:
+                    new_text = desig_single
+
+                desig_p.text = ""
+                r = desig_p.add_run(clean_xml_string(new_text))
+                format_run(r, font_name="Times New Roman", size_pt=10.0, bold=False)
+                desig_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+
+        # 4. Update Office if paragraph after designation contains Kaptai and office differs
+        if id_idx != -1 and id_idx + 2 < len(cell.paragraphs):
+            office_p = cell.paragraphs[id_idx + 2]
+            txt = office_p.text.strip()
+            if "Kaptai" in txt and not txt.startswith("&") and not txt.startswith("Standing Committee"):
+                if office_txt and office_txt != txt.rstrip("."):
+                    office_p.text = ""
+                    r = office_p.add_run(clean_xml_string(office_txt))
+                    format_run(r, font_name="Times New Roman", size_pt=10.0, bold=False)
+                    office_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
 
     @classmethod
     def generate(

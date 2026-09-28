@@ -142,6 +142,89 @@ class TestBazarCommitteeOrderGenerator(unittest.TestCase):
         self.assertIn("২৪/০৯/২০২৬ ইং", doc.paragraphs[8].text)
         self.assertIn("২৪/০৯/২০২৬ ইং", doc.paragraphs[14].text)
 
+    def test_bazar_committee_personnel_custom_members(self):
+        """Verify Table 0 and bottom distribution list dynamically update with custom members."""
+        from src.core.personnel_manager import get_personnel_by_name, get_bazar_personnel_names_bn
+
+        # Verify Bangla names list has exactly the 8 members from reference
+        bn_names = get_bazar_personnel_names_bn()
+        self.assertEqual(len(bn_names), 8)
+        self.assertIn("জনাব মোঃ কায়সুল বারী", bn_names)
+        self.assertIn("জনাব তারেক আহমেদ", bn_names)
+        self.assertIn("জনাব অভিজিৎ চন্দ্র পাল", bn_names)
+        self.assertIn("জনাব গাজী মোঃ এনায়েত উল্লাহ", bn_names)
+
+        # Build custom personnel using Bangla or English lookups
+        custom_pers = BazarCommitteePersonnel(
+            president=get_personnel_by_name("জনাব মোঃ কায়সুল বারী"),
+            member_1=get_personnel_by_name("জনাব তারেক আহমেদ"),
+            member_2=get_personnel_by_name("জনাব অভিজিৎ চন্দ্র পাল"),
+            member_secretary=get_personnel_by_name("জনাব গাজী মোঃ এনায়েত উল্লাহ"),
+        )
+        self.record.bazar_committee_personnel = custom_pers
+
+        out_file = self.test_dir / "Bazar_Committee_Order.docx"
+        BazarCommitteeOrderGenerator.generate(self.record, out_file)
+
+        doc = docx.Document(str(out_file))
+
+        # 1. Verify Table 0 Members
+        t0 = doc.tables[0]
+        # Row 1: Convener (Koysul Bari)
+        self.assertIn("Rbve ‡gvt Kqmyj evix", t0.rows[1].cells[1].text)
+        # Row 2: Member 1 (Tareque Ahmed)
+        self.assertIn("জনাব তারেক আহমেদ", t0.rows[2].cells[1].text)
+        self.assertIn("সহকারী প্রকৌশলী, যাসবি-২", t0.rows[2].cells[1].text)
+        # Row 3: Member 2 (Abhijit Chandra Paul)
+        self.assertIn("জনাব অভিজিৎ চন্দ্র পাল", t0.rows[3].cells[1].text)
+        self.assertIn("উপ-বিভাগীয় প্রকৌশলী, বৈসবি-২", t0.rows[3].cells[1].text)
+        # Row 4: Member Sec (Gazi Md. Enayet Ullah)
+        self.assertIn("জনাব গাজী মোঃ এনায়েত উল্লাহ", t0.rows[4].cells[1].text)
+        self.assertIn("সহকারী পরিচালক (হিসাব)", t0.rows[4].cells[1].text)
+
+        # 2. Verify Bottom Section (Distribution list)
+        found_m1 = False
+        found_m2 = False
+        found_sec = False
+        for p in doc.paragraphs:
+            txt = p.text
+            if ("2|" in txt or "২|" in txt) and "তারেক আহমেদ" in txt:
+                found_m1 = True
+            if ("3|" in txt or "৩|" in txt) and "অভিজিৎ চন্দ্র পাল" in txt:
+                found_m2 = True
+            if ("4|" in txt or "৪|" in txt) and "গাজী মোঃ এনায়েত উল্লাহ" in txt:
+                found_sec = True
+
+        self.assertTrue(found_m1, "Member 1 (Tareque Ahmed) not found in bottom distribution list!")
+        self.assertTrue(found_m2, "Member 2 (Abhijit Chandra Paul) not found in bottom distribution list!")
+        self.assertTrue(found_sec, "Member Sec (Gazi Md. Enayet Ullah) not found in bottom distribution list!")
+
+    def test_bazar_committee_convener_signature_update(self):
+        """Verify Table 1 & Table 2 convener signature blocks update when a non-default convener is chosen."""
+        from src.core.personnel_manager import get_personnel_by_name
+
+        alt_convener = get_personnel_by_name("Tareque Ahmed")
+        self.record.bazar_committee_personnel = BazarCommitteePersonnel(
+            president=alt_convener,
+            member_1=get_personnel_by_name("Md. Rezaul Karim"),
+            member_2=get_personnel_by_name("Md. Kamrul Hasan"),
+            member_secretary=get_personnel_by_name("Md. Arkiarem Chowdhury Emon"),
+        )
+
+        out_file = self.test_dir / "Bazar_Committee_Order.docx"
+        BazarCommitteeOrderGenerator.generate(self.record, out_file)
+
+        doc = docx.Document(str(out_file))
+        # Table 1: should have Tareque Ahmed's Bangla name and ID
+        t1_text = doc.tables[1].rows[0].cells[0].text
+        self.assertIn("তারেক আহমেদ", t1_text)
+        self.assertIn("1-02654", t1_text)
+
+        # Table 2: should have Tareque Ahmed's designation and dept
+        t2_text = doc.tables[2].rows[0].cells[0].text
+        self.assertIn("সহকারী প্রকৌশলী", t2_text)
+
 
 if __name__ == "__main__":
     unittest.main()
+

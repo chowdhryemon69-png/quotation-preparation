@@ -183,17 +183,19 @@ def extract_procurement_scope(title: str) -> str:
     Example:
         'Official Cost Estimate for "Procurement of Paints, Thinner, etc. for MMD1."'
         -> 'Procurement of Paints, Thinner, etc. for MMD1.'
+        'Tender for "Procurement of Computer Equipment"'
+        -> 'Procurement of Computer Equipment'
     """
     m = re.search(r'["\u201c\u201d]([^"\u201c\u201d]+)["\u201c\u201d]', title)
     if m:
         return m.group(1).strip()
     t = re.sub(
-        r"^(subject\s*:\s*|official\s+cost\s+estimate\s+for\s*)",
+        r"^(subject\s*:\s*|official\s+cost\s+estimate\s+for\s*|tender\s+for\s*|quotation\s+for\s*)",
         "",
         title,
         flags=re.IGNORECASE,
     ).strip()
-    return t.strip(' "')
+    return t.strip(' "“”\'`')
 
 
 class StoresGeneralQuotationGenerator:

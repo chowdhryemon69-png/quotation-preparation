@@ -34,19 +34,27 @@ EGP_TECH_SPEC_FILENAME = "eGP_Technical_Specification.csv"
 EGP_PRICE_SCHEDULE_FILENAME = "eGP_Price_Schedule_of_Goods.csv"
 EGP_BOQ_FILENAME = "eGP_BOQ.csv"
 
+# Default values matching official e-GP Stores tables
+DEFAULT_INSPECTION_TESTS = "Visual"
+DEFAULT_POINT_OF_COMPLETION = "PM Ware House, KHS, BPDB, Kaptai"
+DEFAULT_COMPLETION_PERIOD_DAYS = "25"
+
 # Centralized Schemas for e-GP CSV Generation
-# These schemas are centralized here so they can be adapted easily if official e-GP specs change.
+# Matches e-GP portal Technical Specification and Price & Delivery Schedule tables
 EGP_TECH_SPEC_HEADERS: List[str] = [
     "Item No.",
-    "Description of Item",
-    "Technical Specification",
+    "Name of Goods",
+    "Detailed Technical Specification and Standards required",
+    "Inspection and/or tests required and test place",
 ]
 
 EGP_PRICE_SCHEDULE_HEADERS: List[str] = [
     "Item No.",
     "Description of Item",
-    "Unit of Measurement",
+    "Measurement Unit",
     "Quantity",
+    "Point of Completion",
+    "Completion Period (in days)",
 ]
 
 EGP_BOQ_HEADERS: List[str] = [
@@ -66,11 +74,16 @@ def format_quantity(qty: Union[Decimal, float, int]) -> str:
     return f"{dec:f}".rstrip("0").rstrip(".")
 
 
-def generate_tech_spec_csv(items: List[ProcurementItem], output_path: Path) -> Path:
+def generate_tech_spec_csv(
+    items: List[ProcurementItem],
+    output_path: Path,
+    inspection_tests: str = DEFAULT_INSPECTION_TESTS,
+) -> Path:
     """
     Generate the e-GP Technical Specification CSV.
-    Contains Item No., Description, and Technical Specification only.
-    No rates, costs, or markups.
+    Matches e-GP Technical Specification Form:
+    Item No. | Name of Goods | Detailed Technical Specification and Standards required | Inspection and/or tests required and test place
+    Contains no rates, costs, or markups.
     """
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with open(output_path, mode="w", newline="", encoding="utf-8-sig") as f:
@@ -81,14 +94,21 @@ def generate_tech_spec_csv(items: List[ProcurementItem], output_path: Path) -> P
                 str(item.serial_no),
                 item.description.strip(),
                 (item.specification or "").strip(),
+                inspection_tests,
             ])
     return output_path
 
 
-def generate_price_schedule_csv(items: List[ProcurementItem], output_path: Path) -> Path:
+def generate_price_schedule_csv(
+    items: List[ProcurementItem],
+    output_path: Path,
+    point_of_completion: str = DEFAULT_POINT_OF_COMPLETION,
+    completion_period_days: Union[str, int] = DEFAULT_COMPLETION_PERIOD_DAYS,
+) -> Path:
     """
-    Generate the e-GP Price Schedule of Goods CSV.
-    Contains Item No., Description, Unit of Measurement, and Quantity only.
+    Generate the e-GP Price and Delivery Schedule of Goods CSV.
+    Matches e-GP Price Schedule Form:
+    Item No. | Description of Item | Measurement Unit | Quantity | Point of Completion | Completion Period (in days)
     The bidder/tenderer will quote their prices; this CSV deliberately omits all rates and totals.
     """
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -96,11 +116,16 @@ def generate_price_schedule_csv(items: List[ProcurementItem], output_path: Path)
         writer = csv.writer(f)
         writer.writerow(EGP_PRICE_SCHEDULE_HEADERS)
         for item in items:
+            spec = (item.specification or "").strip()
+            desc = item.description.strip()
+            combined_desc = f"{desc}({spec})" if spec else desc
             writer.writerow([
                 str(item.serial_no),
-                item.description.strip(),
+                combined_desc,
                 item.unit.strip(),
                 format_quantity(item.quantity),
+                point_of_completion,
+                str(completion_period_days),
             ])
     return output_path
 
@@ -146,8 +171,27 @@ def generate_csv_files(record: ProcurementRecord, output_dir: Path) -> Dict[str,
     if "stores" in ptype or "store" in ptype:
         tech_path = output_dir / EGP_TECH_SPEC_FILENAME
         price_path = output_dir / EGP_PRICE_SCHEDULE_FILENAME
-        generate_tech_spec_csv(record.items, tech_path)
-        generate_price_schedule_csv(record.items, price_path)
+
+        inspection = (
+            record.metadata.get("inspection_tests")
+            or DEFAULT_INSPECTION_TESTS
+        )
+        point_comp = (
+            record.metadata.get("point_of_completion")
+            or DEFAULT_POINT_OF_COMPLETION
+        )
+        period_days = (
+            record.metadata.get("completion_period_days")
+            or DEFAULT_COMPLETION_PERIOD_DAYS
+        )
+
+        generate_tech_spec_csv(record.items, tech_path, inspection_tests=inspection)
+        generate_price_schedule_csv(
+            record.items,
+            price_path,
+            point_of_completion=point_comp,
+            completion_period_days=period_days,
+        )
         generated["tech_spec"] = tech_path
         generated["price_schedule"] = price_path
     else:

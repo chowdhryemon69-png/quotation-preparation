@@ -1,5 +1,35 @@
 [
   {
+    "name_en": "Md. Koysul Bari",
+    "name_bn": "মোঃ কায়সুল বারী",
+    "designation_en": "Executive Engineer",
+    "designation_bn": "নির্বাহী প্রকৌশলী",
+    "department": "MMD-1",
+    "office": "KHS, BPDB, Kaptai",
+    "role": "Chairperson",
+    "employee_id": "1-01948"
+  },
+  {
+    "name_en": "Md. Rezaul Karim",
+    "name_bn": "মোঃ রেজাউল করিম",
+    "designation_en": "Assistant Engineer",
+    "designation_bn": "সহকারী প্রকৌশলী",
+    "department": "EMD-2",
+    "office": "KHS, BPDB, Kaptai",
+    "role": "Member",
+    "employee_id": "1-02579"
+  },
+  {
+    "name_en": "Md. Kamrul Hasan",
+    "name_bn": "মোঃ কামরুল হাসান",
+    "designation_en": "Assistant Engineer",
+    "designation_bn": "সহকারী প্রকৌশলী",
+    "department": "EMD-1",
+    "office": "KHS, BPDB, Kaptai",
+    "role": "Member",
+    "employee_id": "1-02678"
+  },
+  {
     "name_en": "Md. Arkiarem Chowdhury Emon",
     "name_bn": "মোঃ আরকিয়ারেম চৌধুরী ইমন",
     "designation_en": "Assistant Engineer",
@@ -30,14 +60,24 @@
     "employee_id": "01-02283"
   },
   {
-    "name_en": "Md. Koysul Bari",
-    "name_bn": "মোঃ কায়সুল বারী",
-    "designation_en": "Executive Engineer",
-    "designation_bn": "নির্বাহী প্রকৌশলী",
-    "department": "MMD-1",
+    "name_en": "Gazi Md. Enayet Ullah",
+    "name_bn": "গাজী মোঃ এনায়েত উল্লাহ",
+    "designation_en": "Assistant Director",
+    "designation_bn": "সহকারী পরিচালক (হিসাব)",
+    "department": "Regional Accounts Office",
+    "office": "BPDB, Kaptai",
+    "role": "Member",
+    "employee_id": "33-0331"
+  },
+  {
+    "name_en": "Mohammed Ahsan Habib Chowdhury",
+    "name_bn": "মোহাম্মদ আহসান হাবীব চৌধুরী",
+    "designation_en": "Assistant Engineer",
+    "designation_bn": "সহকারী প্রকৌশলী",
+    "department": "EMD-1",
     "office": "KHS, BPDB, Kaptai",
-    "role": "Chairperson",
-    "employee_id": "1-01948"
+    "role": "Member",
+    "employee_id": "01-02451"
   },
   {
     "name_en": "Mahmud Hasan",
@@ -48,25 +88,5 @@
     "office": "KHS, BPDB, Kaptai",
     "role": "Approved by",
     "employee_id": "01-1421"
-  },
-  {
-    "name_en": "Md. Rezaul Karim",
-    "name_bn": "মোঃ রেজাউল করিম",
-    "designation_en": "Assistant Engineer",
-    "designation_bn": "সহকারী প্রকৌশলী",
-    "department": "EMD-2",
-    "office": "KHS, BPDB, Kaptai",
-    "role": "Member",
-    "employee_id": ""
-  },
-  {
-    "name_en": "Md. Kamrul Hasan",
-    "name_bn": "মোঃ কামরুল হাসান",
-    "designation_en": "Assistant Engineer",
-    "designation_bn": "সহকারী প্রকৌশলী",
-    "department": "EMD-1",
-    "office": "KHS, BPDB, Kaptai",
-    "role": "Member",
-    "employee_id": ""
   }
 ]

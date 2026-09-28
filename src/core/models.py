@@ -212,6 +212,8 @@ class BazarCommitteePersonnel(BaseModel):
     Supports convener / president, member secretary, committee members, and ordering authority.
     """
     president: Optional[PersonnelMember] = None
+    member_1: Optional[PersonnelMember] = None
+    member_2: Optional[PersonnelMember] = None
     member_secretary: Optional[PersonnelMember] = None
     ordering_authority: Optional[PersonnelMember] = None
     members: List[PersonnelMember] = Field(default_factory=list, description="All committee members")

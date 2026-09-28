@@ -25,7 +25,7 @@ from pathlib import Path
 from decimal import Decimal
 import docx
 
-from src.core.models import ProcurementItem, ProcurementRecord
+from src.core.models import ProcurementItem, ProcurementRecord, EstimatePersonnel
 from src.core.calculator import calculate_estimate
 from src.core.draft_storage import load_draft
 from src.generators.stores_estimate_generator import (
@@ -317,6 +317,85 @@ class TestStoresEstimateGenerator(unittest.TestCase):
         self.assertIn("(Engr. Custom Approver)", t2_c2)
         self.assertIn("BPDB ID: 01-99005", t2_c2)
 
+    def test_estimate_personnel_from_committee_member_sample(self):
+        """
+        Verify that selecting members from samples/estimate/committee member.docx
+        accurately updates their name, BPDB ID, and designation, while preserving
+        all committee roles (& Member, & Member Secretary, & Chairperson) and approval labels.
+        """
+        from src.core.personnel_manager import get_personnel_by_name
+
+        pers = EstimatePersonnel(
+            member_secretary=get_personnel_by_name("Md. Arkiarem Chowdhury Emon"),
+            member_1=get_personnel_by_name("Abhijit Chandra Paul"),
+            member_2=get_personnel_by_name("Gazi Md. Enayet Ullah"),
+            chairperson=get_personnel_by_name("Md. Koysul Bari"),
+            proposed_by=get_personnel_by_name("Md. Arkiarem Chowdhury Emon"),
+            certified_by=get_personnel_by_name("Md. Koysul Bari"),
+            approved_by=get_personnel_by_name("Mahmud Hasan"),
+        )
+        items = [
+            ProcurementItem(
+                serial_no=1,
+                description="Test Item",
+                specification="Spec A",
+                quantity=Decimal("5"),
+                unit="Nos",
+                base_rate=Decimal("100"),
+            )
+        ]
+        rec = ProcurementRecord(
+            date="2026-09-28",
+            title="Procurement with Official Committee Members",
+            procurement_type="Stores",
+            procurement_subtype="General",
+            items=items,
+            estimate_personnel=pers,
+        )
+        summary = calculate_estimate(items)
+        out_file = self.output_dir / "Official_Committee_Estimate.docx"
+        StoresEstimateGenerator.generate(rec, summary, out_file)
+        self.assertTrue(out_file.exists())
+
+        doc = docx.Document(str(out_file))
+
+        # Table 1: Committee
+        t1 = doc.tables[1]
+        # Col 0: Member Secretary (Md. Arkiarem Chowdhury Emon)
+        c0_text = t1.rows[1].cells[0].text
+        self.assertIn("(Md. Arkiarem Chowdhury Emon)", c0_text)
+        self.assertIn("BPDB ID: 1-02704", c0_text)
+        self.assertIn("Assistant Engineer\n   MMD-1", c0_text)
+        self.assertIn("& Member Secretary", c0_text)
+
+        # Col 1: Member 1 (Abhijit Chandra Paul - Sub-Divisional Engineer)
+        c1_text = t1.rows[1].cells[1].text
+        self.assertIn("(Abhijit Chandra Paul)", c1_text)
+        self.assertIn("BPDB ID: 01-02283", c1_text)
+        self.assertIn("Sub-Divisional Engineer\n   EMD-2", c1_text)
+        self.assertIn("& Member", c1_text)
+
+        # Col 2: Member 2 (Gazi Md. Enayet Ullah - Assistant Director)
+        c2_text = t1.rows[1].cells[2].text
+        self.assertIn("(Gazi Md. Enayet Ullah)", c2_text)
+        self.assertIn("BPDB ID: 33-0331", c2_text)
+        self.assertIn("Assistant Director\nRegional Accounts Office", c2_text)
+        self.assertIn("& Member", c2_text)
+
+        # Col 3: Chairperson (Md. Koysul Bari)
+        c3_text = t1.rows[1].cells[3].text
+        self.assertIn("(Md. Koysul Bari)", c3_text)
+        self.assertIn("BPDB ID: 1-01948", c3_text)
+        self.assertIn("Executive Engineer\nMMD-1", c3_text)
+        self.assertIn("& Chairperson", c3_text)
+
+        # Table 2: Approval
+        t2 = doc.tables[2]
+        self.assertIn("Proposed and Processed by", t2.rows[0].cells[0].text)
+        self.assertIn("Certified by", t2.rows[0].cells[1].text)
+        self.assertIn("Approved by", t2.rows[0].cells[2].text)
+
 
 if __name__ == "__main__":
     unittest.main()
+

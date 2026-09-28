@@ -22,6 +22,36 @@ PERSONNEL_FILE = DATA_DIR / "personnel.json"
 
 DEFAULT_PERSONNEL: List[Dict[str, Any]] = [
     {
+        "name_en": "Md. Koysul Bari",
+        "name_bn": "মোঃ কায়সুল বারী",
+        "designation_en": "Executive Engineer",
+        "designation_bn": "নির্বাহী প্রকৌশলী",
+        "department": "MMD-1",
+        "office": "KHS, BPDB, Kaptai",
+        "role": "Chairperson",
+        "employee_id": "1-01948",
+    },
+    {
+        "name_en": "Md. Rezaul Karim",
+        "name_bn": "মোঃ রেজাউল করিম",
+        "designation_en": "Assistant Engineer",
+        "designation_bn": "সহকারী প্রকৌশলী",
+        "department": "EMD-2",
+        "office": "KHS, BPDB, Kaptai",
+        "role": "Member",
+        "employee_id": "1-02579",
+    },
+    {
+        "name_en": "Md. Kamrul Hasan",
+        "name_bn": "মোঃ কামরুল হাসান",
+        "designation_en": "Assistant Engineer",
+        "designation_bn": "সহকারী প্রকৌশলী",
+        "department": "EMD-1",
+        "office": "KHS, BPDB, Kaptai",
+        "role": "Member",
+        "employee_id": "1-02678",
+    },
+    {
         "name_en": "Md. Arkiarem Chowdhury Emon",
         "name_bn": "মোঃ আরকিয়ারেম চৌধুরী ইমন",
         "designation_en": "Assistant Engineer",
@@ -52,14 +82,24 @@ DEFAULT_PERSONNEL: List[Dict[str, Any]] = [
         "employee_id": "01-02283",
     },
     {
-        "name_en": "Md. Koysul Bari",
-        "name_bn": "মোঃ কায়সুল বারী",
-        "designation_en": "Executive Engineer",
-        "designation_bn": "নির্বাহী প্রকৌশলী",
-        "department": "MMD-1",
+        "name_en": "Gazi Md. Enayet Ullah",
+        "name_bn": "গাজী মোঃ এনায়েত উল্লাহ",
+        "designation_en": "Assistant Director",
+        "designation_bn": "সহকারী পরিচালক (হিসাব)",
+        "department": "Regional Accounts Office",
+        "office": "BPDB, Kaptai",
+        "role": "Member",
+        "employee_id": "33-0331",
+    },
+    {
+        "name_en": "Mohammed Ahsan Habib Chowdhury",
+        "name_bn": "মোহাম্মদ আহসান হাবীব চৌধুরী",
+        "designation_en": "Assistant Engineer",
+        "designation_bn": "সহকারী প্রকৌশলী",
+        "department": "EMD-1",
         "office": "KHS, BPDB, Kaptai",
-        "role": "Chairperson",
-        "employee_id": "1-01948",
+        "role": "Member",
+        "employee_id": "01-02451",
     },
     {
         "name_en": "Mahmud Hasan",
@@ -71,27 +111,24 @@ DEFAULT_PERSONNEL: List[Dict[str, Any]] = [
         "role": "Approved by",
         "employee_id": "01-1421",
     },
-    {
-        "name_en": "Md. Rezaul Karim",
-        "name_bn": "মোঃ রেজাউল করিম",
-        "designation_en": "Assistant Engineer",
-        "designation_bn": "সহকারী প্রকৌশলী",
-        "department": "EMD-2",
-        "office": "KHS, BPDB, Kaptai",
-        "role": "Member",
-        "employee_id": "",
-    },
-    {
-        "name_en": "Md. Kamrul Hasan",
-        "name_bn": "মোঃ কামরুল হাসান",
-        "designation_en": "Assistant Engineer",
-        "designation_bn": "সহকারী প্রকৌশলী",
-        "department": "EMD-1",
-        "office": "KHS, BPDB, Kaptai",
-        "role": "Member",
-        "employee_id": "",
-    },
 ]
+
+# Official 8-member committee roster in Bengali as provided in reference document
+BAZAR_COMMITTEE_MEMBERS_BN: List[str] = [
+    "জনাব মোঃ কায়সুল বারী",
+    "জনাব মোঃ রেজাউল করিম",
+    "জনাব মোঃ কামরুল হাসান",
+    "জনাব মোঃ আরকিয়ারেম চৌধুরী ইমন",
+    "জনাব তারেক আহমেদ",
+    "জনাব অভিজিৎ চন্দ্র পাল",
+    "জনাব গাজী মোঃ এনায়েত উল্লাহ",
+    "জনাব মোহাম্মদ আহসান হাবীব চৌধুরী",
+]
+
+
+def get_bazar_personnel_names_bn() -> List[str]:
+    """Get list of Bangla names for Bazar Committee UI dropdown options."""
+    return list(BAZAR_COMMITTEE_MEMBERS_BN)
 
 
 def ensure_personnel_file(file_path: Optional[Path] = None) -> Path:
@@ -140,11 +177,43 @@ def get_personnel_names(file_path: Optional[Path] = None) -> List[str]:
 
 
 def get_personnel_by_name(name: str, file_path: Optional[Path] = None) -> Optional[PersonnelMember]:
-    """Lookup a personnel record by English name (case-insensitive strip)."""
-    clean = name.strip().lower()
-    for p in load_personnel_list(file_path):
+    """
+    Lookup a personnel record by English name, Bangla name, or name variant.
+    Handles 'জনাব ' prefixes and spelling variations (e.g., কায়সুল / কয়সুল).
+    """
+    if not name:
+        return None
+    raw = name.strip()
+    clean = raw.lower()
+    clean_no_jonab = raw.replace("জনাব", "").strip().lower()
+
+    personnel_list = load_personnel_list(file_path)
+
+    # 1. Exact match on name_en or name_bn
+    for p in personnel_list:
         if p.name_en.strip().lower() == clean:
             return p
+        if p.name_bn and p.name_bn.strip() == raw:
+            return p
+
+    # 2. Match without 'জনাব' prefix or case-insensitive Bangla/English match
+    for p in personnel_list:
+        p_bn_no_jonab = (p.name_bn or "").replace("জনাব", "").strip().lower()
+        if p_bn_no_jonab and p_bn_no_jonab == clean_no_jonab:
+            return p
+        if (p.name_bn or "").strip().lower() == clean:
+            return p
+
+    # 3. Handle specific transliteration/spelling variations
+    if "কয়সুল" in raw or "kayesul" in clean or "koysul" in clean:
+        for p in personnel_list:
+            if "koysul" in p.name_en.lower():
+                return p
+    if "emon" in clean or "ইমন" in raw:
+        for p in personnel_list:
+            if "emon" in p.name_en.lower():
+                return p
+
     return None
 
 
@@ -214,6 +283,8 @@ def get_default_bazar_committee_personnel(file_path: Optional[Path] = None) -> B
     members = [p for p in (convener, m1, m2, sec) if p is not None]
     return BazarCommitteePersonnel(
         president=convener,
+        member_1=m1,
+        member_2=m2,
         member_secretary=sec,
         ordering_authority=auth,
         members=members,

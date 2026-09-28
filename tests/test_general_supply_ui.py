@@ -278,6 +278,45 @@ class TestGeneralSupplyUI(unittest.TestCase):
         subdirs = [p for p in self.test_output.iterdir() if p.is_dir()]
         self.assertEqual(subdirs, [], f"Unexpected subdirectories on repeat run: {subdirs}")
 
+    def test_ui_bazar_committee_dropdowns_and_generation(self):
+        """Verify UI dropdown selection for Bazar Committee members (in Bangla) updates generated document."""
+        import docx
+        seed_path = Path("D:/Quotation Preparation/data/drafts/general_supply_14_items.json")
+        self.app.load_draft(file_path=str(seed_path))
+
+        # Check default UI selections in Bangla
+        self.assertEqual(self.app.var_bazar_convener.get(), "জনাব মোঃ কায়সুল বারী")
+        self.assertEqual(self.app.var_bazar_m1.get(), "জনাব মোঃ রেজাউল করিম")
+        self.assertEqual(self.app.var_bazar_m2.get(), "জনাব মোঃ কামরুল হাসান")
+        self.assertEqual(self.app.var_bazar_sec.get(), "জনাব মোঃ আরকিয়ারেম চৌধুরী ইমন")
+
+        # Change dropdown selections to other committee members in Bangla
+        self.app.var_bazar_m1.set("জনাব তারেক আহমেদ")
+        self.app.var_bazar_m2.set("জনাব অভিজিৎ চন্দ্র পাল")
+        self.app.var_bazar_sec.set("জনাব গাজী মোঃ এনায়েত উল্লাহ")
+
+        # Build personnel
+        bp = self.app.build_bazar_committee_personnel()
+        self.assertEqual(bp.president.name_en, "Md. Koysul Bari")
+        self.assertEqual(bp.member_1.name_en, "Tareque Ahmed")
+        self.assertEqual(bp.member_2.name_en, "Abhijit Chandra Paul")
+        self.assertEqual(bp.member_secretary.name_en, "Gazi Md. Enayet Ullah")
+
+        # Generate Bazar Committee Order
+        order_path = self.app.generate_bazar_committee_order(output_dir=self.test_output, overwrite=True)
+        self.assertIsNotNone(order_path)
+        self.assertTrue(order_path.exists())
+
+        # Inspect generated DOCX
+        doc = docx.Document(str(order_path))
+        t0 = doc.tables[0]
+        # Row 2 (Member 1) should now have Tareque Ahmed
+        self.assertIn("জনাব তারেক আহমেদ", t0.rows[2].cells[1].text)
+        # Row 3 (Member 2) should now have Abhijit Chandra Paul
+        self.assertIn("জনাব অভিজিৎ চন্দ্র পাল", t0.rows[3].cells[1].text)
+        # Row 4 (Member Sec) should now have Gazi Md. Enayet Ullah
+        self.assertIn("জনাব গাজী মোঃ এনায়েত উল্লাহ", t0.rows[4].cells[1].text)
+
 
 if __name__ == "__main__":
     unittest.main()
